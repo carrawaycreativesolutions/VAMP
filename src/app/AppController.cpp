@@ -506,7 +506,7 @@ AppController::AppController() : engine_(host_, midi_)
     if (themePath.isNotEmpty())
         ui_.theme.loadAsk(themePath.toStdString());
     else
-        ui_.theme.useBuiltin(settings().getBoolValue("darkTheme", false));
+        ui_.theme.useBuiltin(settings().getBoolValue("darkTheme", true));
 
     host_.loadCache();
     initialiseControl();
@@ -708,7 +708,7 @@ void AppController::pollAudioOutputs(bool init)
     const auto target = outputs_.next(current, busy);
     if (target.empty()) return;
     std::weak_ptr<bool> alive = alive_;
-    ui_.askChoice("New audio output", "Switch Sonora to “" + target + "”?"
+    ui_.askChoice("New audio output", "Switch VAMP to “" + target + "”?"
         + (current.empty() ? std::string() : " Current output is “" + current + "”."),
         {"Keep current", "Switch"}, 1, 0, [this, alive, driver, current, target](int choice) {
             if (alive.expired() || choice != 1) return;
@@ -2522,7 +2522,7 @@ juce::File AppController::untitledRoot()
 
 juce::File AppController::projectsRoot()
 {
-    return juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Sonora Projects");
+    return juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("VAMP Projects");
 }
 
 bool AppController::isUntitled() const
@@ -2536,7 +2536,7 @@ void AppController::updateWindowTitle()
         return;
     if (! song_)
     {
-        ui_.setWindowTitle("Sonora");
+        ui_.setWindowTitle("VAMP");
         return;
     }
     const auto name = isUntitled() ? juce::String("Untitled") : juce::File(juce::String::fromUTF8(song_->sourcePath.c_str())).getFileNameWithoutExtension();
@@ -2669,7 +2669,7 @@ void AppController::prepareForRestart(std::function<void(bool)> done)
     const auto name = isUntitled() ? juce::String("Untitled") : juce::File(juce::String::fromUTF8(song_->sourcePath.c_str())).getFileNameWithoutExtension();
     std::weak_ptr<bool> alive = alive_;
     askToSave("Save changes before updating?",
-              "Sonora restarts to install the update. Your changes to \u201C" + name.toStdString() + "\u201D will be lost if you don\u2019t save them.",
+              "VAMP restarts to install the update. Your changes to \u201C" + name.toStdString() + "\u201D will be lost if you don\u2019t save them.",
               [this, alive, approve, done](int choice) {
         if (alive.expired())
             return;

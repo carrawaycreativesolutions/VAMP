@@ -13,7 +13,7 @@ class ProFaceWindow final : public juce::DocumentWindow
 public:
     ProFaceWindow(ui::UiContext& ui, const ui::UiContext::WavetableKey& key, std::function<void(ProFaceWindow*)> onClose,
                   std::function<bool(const juce::KeyPress&)> forwardKey)
-        : DocumentWindow("Sonora", juce::Colour(0xFF111317), juce::DocumentWindow::closeButton),
+        : DocumentWindow("VAMP", juce::Colour(0xFF111317), juce::DocumentWindow::closeButton),
           view_(ui, key), onClose_(std::move(onClose)), forwardKey_(std::move(forwardKey))
     {
         setUsingNativeTitleBar(true);

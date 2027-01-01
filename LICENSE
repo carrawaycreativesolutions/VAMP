@@ -9,7 +9,11 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
 Affero General Public License for more details: <https://www.gnu.org/licenses/agpl-3.0.html>.
 
-TODO: add the full AGPL-3.0 text before the first public release.
+The full license text is included in AGPL-3.0.txt.
+
+VAMP v0.1.0 is a modified distribution of Sonora, with changes to branding, default theme,
+application identity and development build configuration, dated 2026-12-31.
+Original copyright and third-party notices remain in force.
 
 Sonora is not affiliated with or endorsed by Ableton AG. "Ableton" and "Live" are trademarks of
 Ableton AG and are used only to describe file-format compatibility.

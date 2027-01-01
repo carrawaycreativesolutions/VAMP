@@ -126,18 +126,27 @@ void Theme::useBuiltin(bool dark)
     fresh.metrics = metrics;
     if (dark)
     {
+        // VAMP graphite: crimson denotes selection/active controls; semantic play, record and alert colours remain distinct.
         const std::pair<const char*, uint32_t> overrides[] = {
-            {"Desktop", 0x25272d}, {"SurfaceArea", 0x17191e}, {"SurfaceBackground", 0x474b55},
-            {"SurfaceHighlight", 0x606571}, {"DetailViewBackground", 0x545964}, {"ControlBackground", 0x6a707b},
-            {"ControlForeground", 0xf0f2f6}, {"ControlDisabled", 0x41454f}, {"ControlTextBack", 0x373c46},
-            {"ControlContrastFrame", 0x20232a}, {"TextDisabled", 0xb1b6c1}, {"ClipSlotButton", 0xbfc5d0},
-            {"BrowserBar", 0x474b55}, {"TreeRowCategoryForeground", 0xe0e4ec}, {"TreeColumnHeadBackground", 0x606571},
-            {"TreeColumnHeadForeground", 0xf0f2f6}, {"TreeColumnHeadControl", 0xb1b6c1},
-            {"TransportOffBackground", 0x474b55}, {"TransportOffForeground", 0xf0f2f6},
-            {"Poti", 0xdde2eb}, {"PotiNeedle", 0xdde2eb}, {"DeactivatedPoti", 0x818794},
-            {"ArrangementRulerMarkings", 0xdde2eb}, {"GridLabel", 0xdde2eb}, {"WaveformColor", 0xe0e5ef},
-            {"ScrollbarInnerHandle", 0xb1b6c1}, {"MainViewFocusIndicator", 0x090b10},
+            {"Desktop", 0x141416}, {"SurfaceArea", 0x1b1b1f}, {"SurfaceBackground", 0x29292e},
+            {"SurfaceHighlight", 0x39393d}, {"DetailViewBackground", 0x242428}, {"ControlBackground", 0x414148},
+            {"ControlForeground", 0xf5f5f5}, {"ControlDisabled", 0x303036}, {"ControlTextBack", 0x202024},
+            {"ControlFillHandle", 0xa2a2ab}, {"ControlOnForeground", 0xffffff}, {"ControlOffForeground", 0xf5f5f5},
+            {"ControlContrastFrame", 0x101013}, {"ControlSelectionFrame", 0xf16b7b}, {"TextDisabled", 0x96969f},
+            {"ChosenDefault", 0xb92c43}, {"ViewControlOn", 0xb92c43}, {"ViewControlOff", 0x29292e},
+            {"SelectionBackground", 0x8f2639}, {"SelectionForeground", 0xffffff}, {"StandbySelectionBackground", 0x55303b},
+            {"SelectionFrame", 0xf16b7b}, {"ClipSlotButton", 0xbfc1c9}, {"SceneContrast", 0x777780},
+            {"BrowserBar", 0x29292e}, {"TreeRowCategoryForeground", 0xd7d7de}, {"TreeColumnHeadBackground", 0x39393d},
+            {"TreeColumnHeadForeground", 0xf5f5f5}, {"TreeColumnHeadControl", 0xa5a5ad},
+            {"DisplayBackground", 0x19191d}, {"MeterBackground", 0x111114}, {"LoopColor", 0xf16b7b},
+            {"TransportOffBackground", 0x29292e}, {"TransportOffForeground", 0xf5f5f5},
+            {"TransportSelectionBackground", 0x414148}, {"Poti", 0xdde0e8}, {"PotiNeedle", 0xf16b7b},
+            {"DeactivatedPoti", 0x777780}, {"ArrangementRulerMarkings", 0xdde0e8}, {"GridLabel", 0xdde0e8},
+            {"WaveformColor", 0xe0e2e8}, {"ScrollbarInnerHandle", 0x777780}, {"MainViewFocusIndicator", 0xdc3545},
+            {"RetroDisplayBackground", 0x141416}, {"RetroDisplayForeground", 0xf16b7b},
         };
+        fresh.colors_["GridLineBase"] = SkColorSetARGB(0x42, 0xff, 0xff, 0xff);
+        fresh.colors_["ArrangerGridTiles"] = SkColorSetARGB(0x09, 0xff, 0xff, 0xff);
         for (const auto& [key, value] : overrides) fresh.colors_[key] = rgb(value);
         fresh.sourceName = "Built-in Dark";
     }

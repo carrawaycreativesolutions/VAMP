@@ -46,12 +46,12 @@ TEST_CASE("brand: mark and wordmark geometry stay inside their boxes")
     }
     float width = 0;
     const auto word = gfx::brand::wordmarkStrokes(width);
-    CHECK(word.size() >= 6); // S o n(2) o r(2) a(2)
+    CHECK(word.size() >= 5); // V A (2 strokes) M P
     CHECK(width > 4.0f && width < 6.0f);
     SkRect all = SkRect::MakeEmpty();
     for (const auto& stroke : word) all.join(gfx::brand::outline(stroke).getBounds());
-    CHECK_NEAR(all.top(), -1.0f, 0.01);   // cap height
-    CHECK_NEAR(all.bottom(), 0.0f, 0.01); // baseline
+    CHECK(all.top() >= -1.01f && all.top() < -0.85f); // inset cap height
+    CHECK(all.bottom() <= 0.01f && all.bottom() > -0.12f); // inset baseline
     CHECK(gfx::brand::markSvg(false).find("<path") != std::string::npos);
     CHECK(gfx::brand::wordmarkSvg(SK_ColorBLACK).find("viewBox=\"0 0 ") != std::string::npos);
 }
@@ -100,7 +100,7 @@ TEST_CASE("brand: save prompt buttons sit inside the panel like a macOS alert (U
     CHECK(SkColorGetA(pixels.getColor((int) w / 2, (int) h / 2)) == 255); // opaque panel
     CHECK(SkColorGetA(pixels.getColor(0, 0)) < 255);                      // rounded corner
     const auto save = pixels.getColor((int) rects[0].left() + 6, (int) rects[0].centerY());
-    CHECK(SkColorGetR(save) > 200); // the primary button is the light one
+    CHECK(SkColorGetR(save) > 150 && SkColorGetR(save) > 2 * SkColorGetG(save)); // crimson primary
     const auto cancel = pixels.getColor((int) rects[2].left() + 6, (int) rects[2].centerY());
     CHECK(SkColorGetR(cancel) < 80);
 }
@@ -161,7 +161,8 @@ TEST_CASE("brand: About window buttons stay inside the panel, apart, and the hei
     SkPixmap pixels;
     REQUIRE(surface->peekPixels(&pixels));
     const auto& support = rects[gfx::brand::AboutSupport];
-    CHECK(SkColorGetR(pixels.getColor((int) support.left() + 6, (int) support.centerY())) > 200); // the primary button
+    const auto primary = pixels.getColor((int) support.left() + 6, (int) support.centerY());
+    CHECK(SkColorGetR(primary) > 150 && SkColorGetR(primary) > 2 * SkColorGetG(primary)); // crimson primary
 }
 
 namespace

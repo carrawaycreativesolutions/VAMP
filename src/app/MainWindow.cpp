@@ -161,7 +161,7 @@ T* findWidget(ui::Widget& widget)
 } // namespace
 
 MainWindow::MainWindow(AppController& app)
-    : DocumentWindow("Sonora", juce::Colour(0xff2a2a2a), DocumentWindow::allButtons), app_(app)
+    : DocumentWindow("VAMP", juce::Colour(0xff242428), DocumentWindow::allButtons), app_(app)
 {
     setUsingNativeTitleBar(true);
     juce::LookAndFeel::setDefaultLookAndFeel(&menuLook_);
@@ -278,7 +278,7 @@ MainWindow::MainWindow(AppController& app)
     createUpdater();
 #if JUCE_MAC
     juce::PopupMenu applicationMenu;
-    applicationMenu.addItem(AboutSonora, "About Sonora");
+    applicationMenu.addItem(AboutSonora, "About VAMP");
     applicationMenu.addSeparator();
     applicationMenu.addItem(CheckForUpdates, "Check for Updates...", updater_->canCheckNow() || updater_->installPending());
     applicationMenu.addSeparator();
@@ -708,7 +708,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int index, const juce::String&)
         m.addItem(ZoomInTrackHeights, "Increase All Track Heights    (Shift+Opt++)", loaded);
         m.addItem(ZoomOutTrackHeights, "Decrease All Track Heights    (Shift+Opt+-)", loaded);
         m.addSeparator(); m.addItem(ToggleDj, "DJ Mode", true, app_.ui().djVisible);
-        m.addItem(ToggleAssistant, "Sonora AI    (Cmd+Shift+P)", true, assistant_->isVisible());
+        m.addItem(ToggleAssistant, "VAMP AI    (Cmd+Shift+P)", true, assistant_->isVisible());
     }
     else if (index == 5)
     {
@@ -757,12 +757,12 @@ juce::PopupMenu MainWindow::getMenuForIndex(int index, const juce::String&)
     }
     else if (index == 7)
     {
-        m.addItem(ReadManual, "Read the Sonora Guide...");
+        m.addItem(ReadManual, "Read the Sonora Guide (upstream)...");
         m.addItem(OpenWebsite, gfx::brand::websiteLabel);
         unavailable(m, {"Learn View", "Pack Overview", "Load Demo Set", "Get Support"});
         m.addItem(CheckForUpdates, "Check for Updates...", updater_ != nullptr && (updater_->canCheckNow() || updater_->installPending()));
         m.addSeparator();
-        m.addItem(AboutSonora, "About Sonora");
+        m.addItem(AboutSonora, "About VAMP");
     }
     else if (index == 8)
     {
@@ -1195,7 +1195,7 @@ void MainWindow::menuItemSelected(int itemId, int)
             ui.clipAutomationPolicy = itemId == ClipAutomationAsk ? 0 : itemId == ClipAutomationAlways ? 1 : 2;
             if (ui.setClipAutomationPolicy) ui.setClipAutomationPolicy(ui.clipAutomationPolicy);
             ui.statusText = ui.clipAutomationPolicy == 2 ? "Lock Envelopes: automation stays put when clips move"
-                          : ui.clipAutomationPolicy == 1 ? "Automation moves with clips" : "Sonora asks before moving a clip's automation";
+                          : ui.clipAutomationPolicy == 1 ? "Automation moves with clips" : "VAMP asks before moving a clip's automation";
             break;
         case TripletLaunchQuant:
             if (ui.song && ui.applyEdit && ui.song->globalQuantisation >= 5 && ui.song->globalQuantisation <= 12)

@@ -1,6 +1,7 @@
 #include "gfx/Brand.h"
 
 #include <cstring>
+#include <initializer_list>
 
 #include "gfx/Fonts.h"
 
@@ -24,45 +25,6 @@ namespace sonora::gfx::brand
 namespace
 {
 constexpr float pi = 3.14159265358979f;
-
-// Wordmark geometry, in cap heights. Every curve is a half (or quarter) circle joined to straight bars,
-// the same construction as the mark, so the letters read as one family.
-constexpr float strokeW = 0.165f;   // stroke width
-constexpr float xHeight = 0.74f;
-constexpr float letterGap = 0.105f;
-
-SkPath ribbonS(float x, float top, float width, float height, float s)
-{
-    // Centerlines: top bar, left half circle, middle bar, right half circle, bottom bar.
-    const float yTop = top + s / 2, yBottom = top + height - s / 2, yMid = (yTop + yBottom) / 2;
-    const float r = (yMid - yTop) / 2;
-    const float leftCx = x + s / 2 + r, rightCx = x + width - s / 2 - r;
-    SkPathBuilder b;
-    b.moveTo(x + width, yTop);
-    b.lineTo(leftCx, yTop);
-    b.arcTo(SkRect::MakeLTRB(leftCx - r, yTop, leftCx + r, yMid), -90, -180, false);
-    b.lineTo(rightCx, yMid);
-    b.arcTo(SkRect::MakeLTRB(rightCx - r, yMid, rightCx + r, yBottom), -90, 180, false);
-    b.lineTo(x, yBottom);
-    return b.detach();
-}
-
-SkPath stadium(float x, float width, float s)
-{
-    // An "o" ring: rounded rectangle whose sides are half circles; baseline 0, top -xHeight.
-    const SkRect r = SkRect::MakeLTRB(x + s / 2, -xHeight + s / 2, x + width - s / 2, -s / 2);
-    const float radius = r.height() / 2;
-    SkPathBuilder b;
-    b.addRRect(SkRRect::MakeRectXY(r, radius, radius));
-    return b.detach();
-}
-
-SkPath line(float x0, float y0, float x1, float y1)
-{
-    SkPathBuilder b;
-    b.moveTo(x0, y0).lineTo(x1, y1);
-    return b.detach();
-}
 
 // The app icon tile: the macOS icon grid's rounded square (corner radius 185.4 on an 824 body). macOS 26 shows an
 // icon whose outline differs from this shape shrunk inside a grey tile, so the tile must match it (a superellipse
@@ -235,63 +197,36 @@ void drawField(SkCanvas& canvas, const SkRect& rect)
 
 std::vector<Stroke> markStrokes(const SkRect& box)
 {
-    // The mark is heavier than the wordmark S: a 21 % stroke keeps it legible at 16 px.
-    const float h = box.height(), w = h * markAspect;
-    const float x = box.centerX() - w / 2;
-    const float s = h * 0.21f;
-    return {{ribbonS(x, box.top(), w, h, s), s}};
+    // VAMP's V is a sharp, rising pulse. The two strokes fit the supplied mark box.
+    const float h = box.height(), w = h * markAspect, x = box.centerX() - w / 2;
+    const float t = h * 0.16f, y = box.top();
+    SkPathBuilder b;
+    b.moveTo(x + w * 0.12f, y + h * 0.12f);
+    b.lineTo(x + w * 0.43f, y + h * 0.85f);
+    b.lineTo(x + w * 0.88f, y + h * 0.12f);
+    return {{b.detach(), t}};
 }
 
 std::vector<Stroke> wordmarkStrokes(float& width)
 {
     std::vector<Stroke> out;
-    const float s = strokeW;
+    constexpr float s = 0.12f, top = -0.92f, bottom = -0.08f, mid = -0.48f;
     float x = 0;
-    auto add = [&](SkPath p) { out.push_back({std::move(p), s}); };
-
-    // S
-    const float sWidth = 0.74f;
-    add(ribbonS(x, -1.0f, sWidth, 1.0f, s));
-    x += sWidth + letterGap;
-
-    // o
-    const float oWidth = 0.80f;
-    auto o = [&] { add(stadium(x, oWidth, s)); x += oWidth + letterGap; };
-    o();
-
-    // n: stem, then a half-circle arch that comes down as the right stem.
-    {
-        const float w = 0.70f, r = (w - s) / 2, top = -xHeight + s / 2, cx = x + s / 2 + r, cy = top + r;
-        add(line(x + s / 2, 0, x + s / 2, -xHeight));
+    auto path = [&](std::initializer_list<SkPoint> points) {
         SkPathBuilder b;
-        b.moveTo(x + s / 2, cy);
-        b.arcTo(SkRect::MakeLTRB(cx - r, top, cx + r, top + 2 * r), 180, 180, false);
-        b.lineTo(x + w - s / 2, 0);
-        add(b.detach());
-        x += w + letterGap;
-    }
-    o();
-
-    // r: stem and a quarter circle ending in a short arm.
-    {
-        const float r = 0.25f, top = -xHeight + s / 2, cx = x + s / 2 + r;
-        add(line(x + s / 2, 0, x + s / 2, -xHeight));
-        SkPathBuilder b;
-        b.moveTo(x + s / 2, top + r);
-        b.arcTo(SkRect::MakeLTRB(cx - r, top, cx + r, top + 2 * r), 180, 90, false);
-        b.lineTo(cx + 0.07f, top);
-        add(b.detach());
-        x += s / 2 + r + 0.07f + letterGap * 0.55f; // the arm leaves room under it
-    }
-
-    // a: single-storey, a ring with a stem on its right.
-    {
-        const float w = 0.76f;
-        add(stadium(x, w, s));
-        add(line(x + w - s / 2, 0, x + w - s / 2, -xHeight));
-        x += w;
-    }
-    width = x;
+        bool first = true;
+        for (const auto& point : points) {
+            if (first) { b.moveTo(x + point.x(), point.y()); first = false; }
+            else b.lineTo(x + point.x(), point.y());
+        }
+        out.push_back({b.detach(), s});
+    };
+    path({{0.10f,top},{0.47f,bottom},{0.84f,top}}); x += 1.08f;
+    path({{0.10f,bottom},{0.47f,top},{0.84f,bottom}});
+    path({{0.24f,-0.40f},{0.70f,-0.40f}}); x += 1.08f;
+    path({{0.11f,bottom},{0.11f,top},{0.55f,mid},{0.99f,top},{0.99f,bottom}}); x += 1.22f;
+    path({{0.11f,bottom},{0.11f,top},{0.73f,top},{0.88f,-0.76f},{0.88f,-0.55f},{0.73f,-0.40f},{0.11f,-0.40f}});
+    width = x + 0.98f;
     return out;
 }
 
@@ -362,12 +297,12 @@ void drawAppIcon(SkCanvas& canvas, float size)
     canvas.drawPath(shape, rim);
     canvas.restore();
 
-    // The S: white fading to light grey.
+    // The V: a crimson pulse, lighter at the top.
     const float h = 470 * k;
     const SkRect markBox = SkRect::MakeXYWH(body.centerX() - h * markAspect / 2, body.centerY() - h / 2, h * markAspect, h);
     SkPaint ink;
     const SkPoint inkPts[2] = {{0, markBox.top()}, {0, markBox.bottom()}};
-    const SkColor inkColors[2] = {SkColorSetRGB(0xff, 0xff, 0xff), SkColorSetRGB(0xb8, 0xb8, 0xb8)};
+    const SkColor inkColors[2] = {SkColorSetRGB(0xf1, 0x6b, 0x7b), SkColorSetRGB(0xdc, 0x35, 0x45)};
     ink.setShader(SkGradientShader::MakeLinear(inkPts, inkColors, nullptr, 2, SkTileMode::kClamp));
     drawStrokes(canvas, markStrokes(markBox), ink);
 }
@@ -400,10 +335,10 @@ void drawSplash(SkCanvas& canvas, float width, float height, const SplashState& 
         drawGhostMark(canvas, box, box.bottom(), 30, 6);
     }
 
-    // Wordmark, left aligned. Its S is the mark.
+    // VAMP wordmark, left aligned.
     const float left = 44, capH = 46, baseline = 150;
     drawWordmark(canvas, left, baseline, capH, panel::title);
-    drawText(canvas, "Music production, open.", left + 2, baseline + 36, 15, SkColorSetRGB(0x9a, 0x9a, 0x9a));
+    drawText(canvas, "Built for the moment.", left + 2, baseline + 36, 15, SkColorSetRGB(0x9a, 0x9a, 0x9a));
 
     // Status and version.
     const float footer = height - 40;
@@ -419,7 +354,7 @@ void drawSplash(SkCanvas& canvas, float width, float height, const SplashState& 
     canvas.drawRoundRect(track, 1, 1, p);
     if (state.progress >= 0)
     {
-        p.setColor(SkColorSetRGB(0xee, 0xee, 0xee));
+        p.setColor(SkColorSetRGB(0xdc, 0x35, 0x45));
         canvas.drawRoundRect(SkRect::MakeXYWH(track.x(), track.y(), track.width() * std::clamp(state.progress, 0.0f, 1.0f), track.height()), 1, 1, p);
     }
     else
@@ -428,7 +363,7 @@ void drawSplash(SkCanvas& canvas, float width, float height, const SplashState& 
         const float seg = track.width() * 0.32f;
         const float x0 = track.x() - seg + (track.width() + seg) * (0.5f - 0.5f * std::cos(phase * pi));
         const SkPoint g[2] = {{x0, 0}, {x0 + seg, 0}};
-        const SkColor gc[3] = {SkColorSetARGB(0, 255, 255, 255), SkColorSetARGB(235, 255, 255, 255), SkColorSetARGB(0, 255, 255, 255)};
+        const SkColor gc[3] = {SkColorSetARGB(0, 255, 255, 255), SkColorSetARGB(235, 220, 53, 69), SkColorSetARGB(0, 255, 255, 255)};
         p.setShader(SkGradientShader::MakeLinear(g, gc, nullptr, 3, SkTileMode::kDecal));
         canvas.save();
         canvas.clipRect(track);
@@ -708,7 +643,7 @@ void drawAbout(SkCanvas& canvas, float width, float height, const AboutState& st
         drawGhostMark(canvas, box, box.bottom(), 26, 0);
     }
     drawWordmark(canvas, aboutPad, aboutTop, 34, panel::title);
-    drawText(canvas, "Music production, open.", aboutPad + 2, aboutTop + 28, 14, SkColorSetRGB(0x9a, 0x9a, 0x9a));
+    drawText(canvas, "Built for the moment.", aboutPad + 2, aboutTop + 28, 14, SkColorSetRGB(0x9a, 0x9a, 0x9a));
     const auto layout = aboutLayout(state, width);
     for (size_t i = 0; i < layout.lines.size(); ++i)
     {
@@ -849,7 +784,7 @@ std::string markSvg(bool onIcon)
         return std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"") + viewBox + "\">\n" + pathsSvg(strokes, "currentColor")
                + "</svg>\n";
     }
-    // App-icon tile as a vector (for the website): the icon-grid rounded square with the S.
+    // App-icon tile as a vector: the icon-grid rounded square with the V.
     const SkRect body = SkRect::MakeXYWH(0, 0, 824, 824);
     const float h = 470;
     const auto strokes = markStrokes(SkRect::MakeXYWH(412 - h * markAspect / 2, 412 - h / 2, h * markAspect, h));
@@ -858,7 +793,7 @@ std::string markSvg(bool onIcon)
              "    <linearGradient id=\"tile\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2c2c2c\"/>"
              "<stop offset=\"1\" stop-color=\"#0c0c0c\"/></linearGradient>\n"
              "    <linearGradient id=\"ink\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"177\" x2=\"0\" y2=\"647\">"
-             "<stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#b8b8b8\"/></linearGradient>\n"
+             "<stop offset=\"0\" stop-color=\"#f16b7b\"/><stop offset=\"1\" stop-color=\"#dc3545\"/></linearGradient>\n"
              "  </defs>\n"
              "  <path fill=\"url(#tile)\" d=\""
            + std::string(SkParsePath::ToSVGString(iconTile(body)).c_str()) + "\"/>\n" + pathsSvg(strokes, "url(#ink)")

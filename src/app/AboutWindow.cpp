@@ -35,7 +35,7 @@ gfx::brand::AboutState AboutWindow::currentState()
     gfx::brand::AboutState state;
     auto* app = juce::JUCEApplicationBase::getInstance();
     state.version = "Version " + (app != nullptr ? app->getApplicationVersion().toStdString() : std::string("dev"));
-    state.credit = "Created by Wellington Chaves \u00B7 Lordillusions";
+    state.credit = "VAMP fork of Sonora by Wellington Chaves \u00B7 Lordillusions";
     state.emptyText = "No supporters listed yet. Monthly supporters on Ko-fi can have their name here and on sonoradaw.com.";
     for (const auto& group : model::parseSupporters(supportersFile().loadFileAsString().toStdString()))
         state.groups.push_back({model::supporterTierTitle(group.tier), group.names});

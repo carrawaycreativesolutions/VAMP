@@ -111,7 +111,7 @@ public:
     {
         if (id == kSettingsCommand)
         {
-            info.setInfo("Settings...", "Show Sonora Settings", "Sonora", 0);
+            info.setInfo("Settings...", "Show VAMP Settings", "VAMP", 0);
             info.addDefaultKeypress(',', juce::ModifierKeys::commandModifier);
             info.setActive(! controller_->exporting());
         }

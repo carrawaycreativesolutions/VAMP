@@ -1,7 +1,7 @@
 #pragma once
-// Sonora brand drawing (UI-51): the "S" mark, the wordmark, the app icon, the launch splash and the
-// busy indicator / cursor. Everything is grayscale and drawn from the geometry in Brand.cpp, so the
-// app, tools/brand_render (icon PNGs, SVGs) and the website share one source. No font files are
+// VAMP brand drawing (derived from Sonora UI-51): the V mark, wordmark, app icon, launch splash and
+// busy indicator / cursor. Drawn from geometry in Brand.cpp, so the
+// app, tools/brand_render (icon PNGs, SVGs) and the native UI share one source. No font files are
 // involved: the wordmark letters are stroked paths.
 
 #include "include/core/SkColor.h"
@@ -28,11 +28,11 @@ struct Stroke
     float width = 0;
 };
 
-// The "S" ribbon: three bars joined by half circles, in a box of height 1 (width markAspect), y down.
-constexpr float markAspect = 0.76f;
+// The VAMP pulse mark, in a box of height 1 (width markAspect), y down.
+constexpr float markAspect = 0.95f;
 std::vector<Stroke> markStrokes(const SkRect& box);
 
-// "Sonora", cap height 1, baseline at y = 0 (y down), starting at x = 0. `width` receives the advance.
+// "VAMP", cap height 1, baseline at y = 0 (y down), starting at x = 0. `width` receives the advance.
 std::vector<Stroke> wordmarkStrokes(float& width);
 
 // Filled outlines of strokes (for SVG export and hit-free filling).
@@ -43,7 +43,7 @@ void drawStrokes(SkCanvas& canvas, const std::vector<Stroke>& strokes, const SkP
 // The macOS app icon on a size x size canvas (Big Sur grid: 824/1024 body, soft shadow).
 void drawAppIcon(SkCanvas& canvas, float size);
 
-// The wordmark at `capHeight` (its S is the mark); returns the drawn width.
+// The wordmark at `capHeight` (its V is the mark); returns the drawn width.
 float drawWordmark(SkCanvas& canvas, float x, float baseline, float capHeight, SkColor color);
 
 struct SplashState
@@ -84,7 +84,7 @@ namespace panel
 constexpr float cornerRadius = 12;                    // the window's corners
 constexpr float buttonHeight = 28, buttonRadius = 7;  // a button's corners are a quarter of its height, at most buttonRadius
 constexpr float titleSize = 15, textSize = 12.5f;     // prompt title, prompt message and button labels
-constexpr SkColor backgroundTop = SkColorSetRGB(0x22, 0x22, 0x22), backgroundBottom = SkColorSetRGB(0x0b, 0x0b, 0x0b);
+constexpr SkColor backgroundTop = SkColorSetRGB(0x29, 0x29, 0x2e), backgroundBottom = SkColorSetRGB(0x14, 0x14, 0x16);
 constexpr SkColor border = SkColorSetARGB(40, 255, 255, 255);
 constexpr SkColor hairline = SkColorSetARGB(46, 255, 255, 255); // button edges and separators
 constexpr SkColor title = SkColorSetRGB(0xf4, 0xf4, 0xf4);
@@ -94,8 +94,8 @@ constexpr SkColor dim = SkColorSetRGB(0x6e, 0x6e, 0x6e);      // hints and disab
 constexpr SkColor alert = SkColorSetRGB(0xff, 0xa0, 0x5a);    // the one warm colour: failures, "press the new key"
 constexpr SkColor button = SkColorSetRGB(0x2c, 0x2c, 0x2c), buttonHot = SkColorSetRGB(0x3a, 0x3a, 0x3a),
                   buttonDown = SkColorSetRGB(0x1c, 0x1c, 0x1c), buttonText = SkColorSetRGB(0xe8, 0xe8, 0xe8);
-constexpr SkColor primary = SkColorSetRGB(0xec, 0xec, 0xec), primaryHot = SK_ColorWHITE,
-                  primaryDown = SkColorSetRGB(0xc4, 0xc4, 0xc4), primaryText = SkColorSetRGB(0x11, 0x11, 0x11);
+constexpr SkColor primary = SkColorSetRGB(0xb9, 0x2c, 0x43), primaryHot = SkColorSetRGB(0xd4, 0x3a, 0x51),
+                  primaryDown = SkColorSetRGB(0x8f, 0x26, 0x39), primaryText = SK_ColorWHITE;
 constexpr SkColor focusRing = SkColorSetARGB(150, 255, 255, 255);
 constexpr SkColor well = SkColorSetARGB(110, 0, 0, 0);        // text fields
 constexpr SkColor sidebar = SkColorSetARGB(64, 0, 0, 0);
@@ -111,7 +111,7 @@ void drawPanelBorder(SkCanvas& canvas, const SkRect& bounds);
 // The splash's ghost S in `box`, fading from topAlpha at its top to bottomAlpha at fadeBottom (white).
 void drawGhostMark(SkCanvas& canvas, const SkRect& box, float fadeBottom, uint8_t topAlpha, uint8_t bottomAlpha);
 
-// Panel controls: the primary button is white on black, the others dark with a hairline; hover lifts, press sinks.
+// Panel controls: the primary button is crimson, the others dark with a hairline; hover lifts, press sinks.
 struct ButtonLook
 {
     bool primary = false, hot = false, down = false, focused = false, enabled = true;

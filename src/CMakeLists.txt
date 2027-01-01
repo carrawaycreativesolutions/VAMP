@@ -23,7 +23,7 @@ endif()
 if (NOT SONORA_APP_VERSION)
     set(SONORA_APP_VERSION "${PROJECT_VERSION}") # a normal variable shadows the empty cache entry in this folder
 endif()
-message(STATUS "Sonora version ${SONORA_APP_VERSION}")
+message(STATUS "VAMP version ${SONORA_APP_VERSION}")
 
 # ------------------------------------------------------------------ platform
 if(APPLE)
@@ -397,7 +397,7 @@ target_compile_options(sonora_ui PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc
 # shared-code library compiles JUCE again and the core/engine/ui sources with it (the linker keeps only what the
 # device and its editor use). Build: cmake --build build --target SonoraPrism_VST3 (or SonoraCurveLfo_VST3).
 # Same version as the app (SONORA_APP_VERSION, set at the top of this file). Installers read it back.
-set(_sonoraPluginVersion "${SONORA_APP_VERSION}")
+set(_sonoraPluginVersion "0.2.0") # Preserve upstream standalone plug-in identity/version.
 # sonora_add_native_vst3(<target> METAL_VIEW <ObjC class> <juce_add_plugin arguments...> SOURCES <files...>)
 function(sonora_add_native_vst3 target)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "METAL_VIEW" "SOURCES")
@@ -616,11 +616,11 @@ if (NOT SONORA_APP_BUILD)
     set(SONORA_APP_BUILD "${SONORA_APP_VERSION}")
 endif()
 if (SONORA_UPDATE_CHANNEL STREQUAL "nightly")
-    set(_sonoraProduct "Sonora Nightly")
-    set(_sonoraBundleId "org.sonora.daw.nightly") # installs next to stable, own settings, never overwrites it
+    set(_sonoraProduct "VAMP Nightly")
+    set(_sonoraBundleId "org.vamp.daw.nightly") # installs next to stable, own settings, never overwrites it
 else()
-    set(_sonoraProduct "Sonora")
-    set(_sonoraBundleId "org.sonora.daw")
+    set(_sonoraProduct "VAMP")
+    set(_sonoraBundleId "org.vamp.daw")
 endif()
 if (SONORA_BUNDLE_ID)
     set(_sonoraBundleId "${SONORA_BUNDLE_ID}")
@@ -634,7 +634,7 @@ set(_sonoraPlist "<plist><dict>
     <key>SUScheduledCheckInterval</key><integer>86400</integer>
     <key>SUAutomaticallyUpdate</key><false/>
     <key>SUVerifyUpdateBeforeExtraction</key><true/>
-    <key>NSLocalNetworkUsageDescription</key><string>Sonora uses the local network only for shared sessions: to connect to collaborators and to list sessions nearby.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>VAMP uses the local network only for shared sessions: to connect to collaborators and to list sessions nearby.</string>
     <key>NSBonjourServices</key><array><string>_sonora-collab._tcp</string></array>")
 # ^ COL-3 collab: macOS 15+ local network privacy prompt text, and the Bonjour type LAN sessions advertise/browse (Apple TN3179).
 # COM-15: these and the microphone/camera texts below are the only privacy keys. Sonora explains each one in its own
@@ -655,21 +655,21 @@ string(APPEND _sonoraPlist "
 # JUCE turns ICON_BIG/ICON_SMALL into AppIcon.icns (macOS) / icon.ico (Windows) while configuring, so a new icon from
 # tools/brand_render must re-run the configure step (UI-51c).
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${CMAKE_SOURCE_DIR}/resources/brand/icon-1024.png" "${CMAKE_SOURCE_DIR}/resources/brand/icon-256.png")
+    "${CMAKE_SOURCE_DIR}/resources/vamp-brand/icon-1024.png" "${CMAKE_SOURCE_DIR}/resources/vamp-brand/icon-256.png")
 juce_add_gui_app(Sonora
     PRODUCT_NAME "${_sonoraProduct}"
-    COMPANY_NAME "Sonora"
+    COMPANY_NAME "VAMP"
     BUNDLE_ID "${_sonoraBundleId}"
     VERSION ${SONORA_APP_VERSION}
     BUILD_VERSION ${SONORA_APP_BUILD}
     PLIST_TO_MERGE "${_sonoraPlist}"
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Sonora opens an audio input only when you record, monitor an input or turn your mic on in a shared session."
+    MICROPHONE_PERMISSION_TEXT "VAMP opens an audio input only when you record, monitor an input or turn your mic on in a shared session."
     CAMERA_PERMISSION_ENABLED TRUE
-    CAMERA_PERMISSION_TEXT "Sonora shows your camera to the people in a shared session when you turn it on."
+    CAMERA_PERMISSION_TEXT "VAMP shows your camera to the people in a shared session when you turn it on."
     DOCUMENT_EXTENSIONS als
-    ICON_BIG "${CMAKE_SOURCE_DIR}/resources/brand/icon-1024.png" # UI-51: tools/brand_render writes it
-    ICON_SMALL "${CMAKE_SOURCE_DIR}/resources/brand/icon-256.png")
+    ICON_BIG "${CMAKE_SOURCE_DIR}/resources/vamp-brand/icon-1024.png" # UI-51: tools/brand_render writes it
+    ICON_SMALL "${CMAKE_SOURCE_DIR}/resources/vamp-brand/icon-256.png")
 
 target_sources(Sonora PRIVATE
     app/Main.cpp
@@ -778,6 +778,9 @@ add_custom_command(TARGET Sonora POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:sonora_plugin_scanner> ${_sonora_exe_dir}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${_sonora_resource_dir}
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/docs/UI_GUIDE.md ${_sonora_resource_dir}/UI_GUIDE.md
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/LICENSE ${_sonora_resource_dir}/LICENSE
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/AGPL-3.0.txt ${_sonora_resource_dir}/AGPL-3.0.txt
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/VAMP-README.md ${_sonora_resource_dir}/VAMP-README.md
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/resources/supporters.txt ${_sonora_resource_dir}/supporters.txt
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/docs/NATIVE_DEVICE_FACES.md ${_sonora_resource_dir}/NATIVE_DEVICE_FACES.md
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/docs/RESYNTH.md ${_sonora_resource_dir}/RESYNTH.md

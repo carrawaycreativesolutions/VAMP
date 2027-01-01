@@ -1,3 +1,9 @@
+# VAMP v0.1.0 — Foundation
+
+**Built for the moment.** VAMP is a native desktop fork of Sonora 0.2.0, not a web port. This source snapshot is not an installable application. Read [VAMP-README.md](VAMP-README.md) for build instructions, status and licensing. The original Sonora README follows unchanged for attribution and technical reference; its download links are for Sonora, not VAMP.
+
+---
+
 # Sonora DAW
 
 Record audio, program MIDI and mix a track in a free, open-source studio for macOS, Windows and Linux. Work in Arrangement or launch clips in Session, play your own plug-ins, and invite another producer into the same project.
