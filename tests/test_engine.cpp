@@ -1376,13 +1376,36 @@ TEST_CASE("launch: scenes launch every track, an empty slot stops its track, sce
     CHECK(! rig.rec[1]->noteOns(80).empty());
 
     engine::launchScene(g, tr, rig.song, 1, 0.0); // scene B: track 1's slot is empty; tempo 90
-    CHECK_NEAR(tr.tempo(), 90.0, 1e-9);
     rig.run(22050);
+    CHECK_NEAR(tr.tempo(), 90.0, 1e-9);
     CHECK(! rig.rec[0]->noteOns(61).empty());
     CHECK(engine::slotState(g, 1, 0) == engine::SlotState::Stopped);
     CHECK((*g.controls)[1].playingSlot.load() == engine::TrackControls::kNoSlot);
 }
 
+TEST_CASE("VAMP: timed scene waits for the next boundary and restores global timing")
+{
+    LaunchRig rig;
+    auto& g = *rig.eng.latestGraph();
+    auto& tr = rig.eng.transport();
+    engine::launchScene(g, tr, rig.song, 0, 0.0);
+    rig.run(512 * 10);
+    rig.song.scenes[1].timeSigNumerator = 6; rig.song.scenes[1].timeSigDenominator = 8;
+    engine::launchScene(g, tr, rig.song, 1, 4.0);
+    rig.run(512 * 100);
+    CHECK_NEAR(tr.tempo(), 120.0, 1e-9);
+    CHECK(tr.timeSigNumerator() == 4);
+    CHECK(rig.rec[0]->noteOns(61).empty());
+    rig.run(512 * 70);
+    CHECK_NEAR(tr.tempo(), 90.0, 1e-9);
+    CHECK(tr.timeSigNumerator() == 6 && tr.timeSigDenominator() == 8);
+    const auto notes = rig.rec[0]->noteOns(61);
+    REQUIRE(!notes.empty()); CHECK(notes.front() == 88200);
+    engine::launchScene(g, tr, rig.song, 0, 0.0);
+    rig.run(512);
+    CHECK_NEAR(tr.tempo(), 120.0, 1e-9);
+    CHECK(tr.timeSigNumerator() == 4 && tr.timeSigDenominator() == 4);
+}
 TEST_CASE("launch: held Repeat preserves fractional timing across blocks, release continues the last pass")
 {
     LaunchRig rig;

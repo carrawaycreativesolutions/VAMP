@@ -16,8 +16,8 @@ namespace
 AboutWindow* current = nullptr;
 Updater* updater = nullptr;
 
-constexpr const char* sourceUrl = "https://github.com/lordillusions/sonora";
-constexpr const char* supportUrl = "https://ko-fi.com/lordillusions";
+constexpr const char* sourceUrl = "https://github.com/carrawaycreativesolutions/VAMP";
+constexpr const char* supportUrl = "https://github.com/carrawaycreativesolutions/VAMP/issues";
 
 juce::File supportersFile()
 {
@@ -35,8 +35,8 @@ gfx::brand::AboutState AboutWindow::currentState()
     gfx::brand::AboutState state;
     auto* app = juce::JUCEApplicationBase::getInstance();
     state.version = "Version " + (app != nullptr ? app->getApplicationVersion().toStdString() : std::string("dev"));
-    state.credit = "VAMP fork of Sonora by Wellington Chaves \u00B7 Lordillusions";
-    state.emptyText = "No supporters listed yet. Monthly supporters on Ko-fi can have their name here and on sonoradaw.com.";
+    state.credit = "Derived from Sonora by Wellington Chaves (Lordillusions).";
+    state.emptyText = "VAMP contributors and acknowledgements.";
     for (const auto& group : model::parseSupporters(supportersFile().loadFileAsString().toStdString()))
         state.groups.push_back({model::supporterTierTitle(group.tier), group.names});
     state.updates = aboutUpdateRow(updater);

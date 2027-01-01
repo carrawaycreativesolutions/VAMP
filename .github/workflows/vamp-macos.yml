@@ -8,14 +8,22 @@ permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Confirm architecture
         run: |
-          if [ "$(uname -m)" != arm64 ]; then
-            echo "This build requires an Apple Silicon runner; upstream Skia is arm64-only."
+          if [ "$(uname -m)" != "${{ matrix.arch }}" ]; then
+            echo "Runner architecture mismatch."
             exit 1
           fi
       - name: Bootstrap pinned dependencies
@@ -23,7 +31,7 @@ jobs:
       - name: Configure VAMP
         run: |
           cmake -S . -B build-vamp -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DSONORA_APP_VERSION=0.1.0 -DSONORA_WITH_UI=ON -DSONORA_BUILD_TESTS=ON \
+            -DSONORA_APP_VERSION=0.2.0 -DSONORA_WITH_UI=ON -DSONORA_BUILD_TESTS=ON \
             -DSONORA_UPDATE_FEED_URL= -DSONORA_UPDATE_PUBLIC_KEY=
       - name: Build app and native tests
         run: cmake --build build-vamp --target Sonora sonora_tests --parallel 3
@@ -33,22 +41,23 @@ jobs:
         run: |
           app=build-vamp/src/Sonora_artefacts/Release/VAMP.app
           test -d "$app"
+          lipo -verify_arch "${{ matrix.arch }}" "$app/Contents/MacOS/VAMP"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vamp.daw
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = 0.1.0
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = 0.2.0
           codesign --force --sign - "$app/Contents/MacOS/sonora_plugin_scanner"
           codesign --force --sign - "$app"
           codesign --verify --deep --strict "$app"
           mkdir -p dist
-          bash packaging/macos/make_dmg.sh "$app" dist/VAMP-0.1.0-macos-arm64.dmg
+          bash packaging/macos/make_dmg.sh "$app" dist/VAMP-0.2.0-macos-${{ matrix.arch }}.dmg
           (cd dist && shasum -a 256 *.dmg > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: VAMP-0.1.0-macos-arm64
+          name: VAMP-0.2.0-macos-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: VAMP-native-test-logs
+          name: VAMP-native-test-logs-${{ matrix.arch }}
           path: build-vamp/Testing/Temporary/
           if-no-files-found: ignore

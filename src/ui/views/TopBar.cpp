@@ -421,7 +421,8 @@ void TopBar::paint(SkCanvas& c, const Theme& t)
     else
         displayBox(c, t, tempoBox_, buf);
 
-    const int num = x.song ? x.song->timeSigNumerator : 4, den = x.song ? x.song->timeSigDenominator : 4;
+    const int num = x.transport ? x.transport->timeSigNumerator() : (x.song ? x.song->timeSigNumerator : 4),
+              den = x.transport ? x.transport->timeSigDenominator() : (x.song ? x.song->timeSigDenominator : 4);
     std::snprintf(buf, sizeof(buf), "%d / %d", draggingSignature_ ? signaturePreviewNum_ : num, draggingSignature_ ? signaturePreviewDen_ : den);
     std::string signatureDisplay = buf;
     if (editingSignature_)

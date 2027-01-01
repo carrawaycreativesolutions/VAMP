@@ -710,7 +710,7 @@ set_source_files_properties(app/Main.cpp PROPERTIES COMPILE_DEFINITIONS
     "SONORA_APP_VERSION_STRING=\"${SONORA_APP_VERSION}\";SONORA_APP_NAME_STRING=\"${_sonoraProduct}\";SONORA_APP_DATA_FOLDER_STRING=\"${_sonoraProduct}\"")
 target_compile_definitions(Sonora PRIVATE SONORA_UPDATE_LOCAL_TEST=${_sonoraLocalTest})
 # COL-3b: the relay "Share over the Internet" uses until the user picks another (packages/collab-relay/deploy).
-set(SONORA_COLLAB_RELAY "https://relay.sonoradaw.com" CACHE STRING "Default collab relay origin, https://... (empty = a relay on this Mac)")
+set(SONORA_COLLAB_RELAY "" CACHE STRING "Default collab relay origin, https://... (empty = a relay on this Mac)")
 set_property(SOURCE app/AppCollab.cpp APPEND PROPERTY COMPILE_DEFINITIONS "SONORA_COLLAB_DEFAULT_RELAY=\"${SONORA_COLLAB_RELAY}\"")
 if(APPLE)
     set_property(TARGET Sonora APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/agent/agent-router.mjs")

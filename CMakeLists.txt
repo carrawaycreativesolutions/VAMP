@@ -3,14 +3,16 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-# The prebuilt macOS Skia in third_party/skia is arm64-only (see docs/adr/0002-skia.md).
-# Other platforms: docs/PLATFORMS.md (COM-7).
+# VAMP builds one native architecture per dependency tree. Universal packaging is a separate step.
 if(CMAKE_HOST_APPLE)
-    set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "" FORCE)
+    if(NOT CMAKE_OSX_ARCHITECTURES)
+        execute_process(COMMAND uname -m OUTPUT_VARIABLE _vamp_arch OUTPUT_STRIP_TRAILING_WHITESPACE)
+        set(CMAKE_OSX_ARCHITECTURES "${_vamp_arch}" CACHE STRING "" FORCE)
+    endif()
     set(CMAKE_OSX_DEPLOYMENT_TARGET 13.0 CACHE STRING "")
 endif()
 
-project(VAMP VERSION 0.1.0 LANGUAGES C CXX)
+project(VAMP VERSION 0.2.0 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJC OBJCXX)
 endif()

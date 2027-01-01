@@ -24,7 +24,10 @@ extract_zip() {
 
 JUCE_TAG="8.0.16-security"
 SKIA_RELEASE="m144-e2e6623374-4"
-SKIA_ZIP="Skia-${SKIA_RELEASE}-macos-Release-arm64.zip"
+MAC_ARCH="$(uname -m)"
+MAC_SKIA_ARCH="$MAC_ARCH"
+[ "$MAC_ARCH" != x86_64 ] || MAC_SKIA_ARCH=x64
+SKIA_ZIP="Skia-${SKIA_RELEASE}-macos-Release-${MAC_SKIA_ARCH}.zip"
 # COM-4: Sparkle 2 updater (framework embedded in Sonora.app, tools used by scripts/release/). See docs/UPDATES.md.
 SPARKLE_VERSION="2.9.6"
 SPARKLE_SHA256="52bf9e88cdd972fc0c81501377a880e90d47031bd8ca5462488f843e2609e192"
@@ -138,11 +141,16 @@ if [ ! -d third_party/JUCE ]; then
     git clone --depth 1 --branch "$JUCE_TAG" https://github.com/juce-framework/JUCE.git third_party/JUCE
 fi
 
-if [ ! -f third_party/skia/out/Release-macos-arm64/libskia.a ]; then
+if [ ! -f third_party/skia/out/Release-macos-${MAC_SKIA_ARCH}/libskia.a ]; then
     mkdir -p third_party/skia
     curl -fL -o "third_party/skia/$SKIA_ZIP" \
         "https://github.com/JetBrains/skia-pack/releases/download/${SKIA_RELEASE}/${SKIA_ZIP}"
-    (cd third_party/skia && extract_zip "$SKIA_ZIP" && rm "$SKIA_ZIP")
+    case "$MAC_SKIA_ARCH" in
+        arm64) skia_sha=5ec2f81f28bf79ce4b9fd744dd183b3f718cb72a742a8465ae44f395a7bfb411 ;;
+        x64) skia_sha=077513011356f9d96c596def3c5b292e43c705dc6902812daa82bc147303a9f4 ;;
+        *) echo "Unsupported macOS architecture: $MAC_ARCH" >&2; exit 1 ;;
+    esac
+    (cd third_party/skia && echo "$skia_sha  $SKIA_ZIP" | shasum -a 256 -c - && extract_zip "$SKIA_ZIP" && rm "$SKIA_ZIP")
 fi
 
 if [ ! -f "third_party/sparkle/VERSION" ] || [ "$(cat third_party/sparkle/VERSION)" != "$SPARKLE_VERSION" ]; then
@@ -164,7 +172,7 @@ fetch_fst third_party
 fetch_monocypher third_party
 fetch_opus third_party
 
-ossl="$PWD/third_party/openssl-macos-arm64"
+ossl="$PWD/third_party/openssl-macos-${MAC_ARCH}"
 if [ ! -f "$ossl/lib/libssl.a" ] || [ "$(cat "$ossl/VERSION" 2>/dev/null)" != "$OPENSSL_VERSION" ]; then
     rm -rf "$ossl"
     ossl_src="$(mktemp -d)"
@@ -174,7 +182,7 @@ if [ ! -f "$ossl/lib/libssl.a" ] || [ "$(cat "$ossl/VERSION" 2>/dev/null)" != "$
     tar -xzf "$ossl_src/openssl.tar.gz" -C "$ossl_src"
     # Static only (no dylib in Sonora.app), same minimum macOS as CMAKE_OSX_DEPLOYMENT_TARGET.
     (cd "$ossl_src/openssl-${OPENSSL_VERSION}" &&
-        ./Configure darwin64-arm64-cc no-shared no-tests no-docs no-apps -mmacosx-version-min=13.0 \
+        ./Configure "darwin64-${MAC_ARCH}-cc" no-shared no-tests no-docs no-apps -mmacosx-version-min=13.0 \
             --prefix="$ossl" --libdir=lib --openssldir=/etc/ssl &&
         make -j"$(sysctl -n hw.ncpu)" && make install_sw)
     rm -rf "$ossl_src"

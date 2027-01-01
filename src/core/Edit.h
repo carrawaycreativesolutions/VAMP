@@ -279,6 +279,8 @@ struct PluginParameterRequest
 };
 std::vector<int> pluginParameterTargets(const Song& song, int& nextPointeeId, int track, int device,
                                         const std::vector<PluginParameterRequest>& parameters, EditCommand& command);
+EditCommand appendScene(const Song& song);
+EditCommand setScene(const Song& song, int index, Scene scene);
 EditCommand setTempo(const Song& song, double bpm);
 EditCommand setTimeSignature(const Song&, int numerator, int denominator);
 EditCommand setGlobalQuantisation(const Song& song, int value);

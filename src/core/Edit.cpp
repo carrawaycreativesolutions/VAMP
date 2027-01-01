@@ -1447,6 +1447,39 @@ EditCommand compTakeRange(const Song& song, int track, int laneId, Beats start, 
     return command;
 }
 
+EditCommand appendScene(const Song& song)
+{
+    const auto n = song.scenes.size();
+    if (n >= 32767) return {};
+    std::vector<size_t> before;
+    for (const auto& t : song.tracks) before.push_back(t.slots.size());
+    EditCommand command; command.label = "Insert Scene"; command.structureChanged = true;
+    command.apply = [n](Song& s) {
+        s.scenes.push_back({"Scene " + std::to_string(n+1), -1, {}});
+        for (auto& t : s.tracks) if (t.slots.size() <= n) t.slots.resize(n+1);
+    };
+    command.revert = [n,before](Song& s) {
+        s.scenes.resize(n);
+        for (size_t i=0; i<s.tracks.size() && i<before.size(); ++i) s.tracks[i].slots.resize(before[i]);
+    };
+    return command;
+}
+
+EditCommand setScene(const Song& song, int index, Scene scene)
+{
+    if (index < 0 || (size_t) index >= song.scenes.size()) return {};
+    if (scene.tempo && (! std::isfinite(*scene.tempo) || *scene.tempo < 20 || *scene.tempo > 999)) return {};
+    if (scene.timeSigNumerator != 0 || scene.timeSigDenominator != 0)
+        if (scene.timeSigNumerator < 1 || scene.timeSigNumerator > 99 || scene.timeSigDenominator < 1
+            || scene.timeSigDenominator > 32 || (scene.timeSigDenominator & (scene.timeSigDenominator - 1))) return {};
+    EditCommand command;
+    command.label = "Edit Scene";
+    const auto before = song.scenes[(size_t) index];
+    command.apply = [index, scene](Song& s) { s.scenes[(size_t) index] = scene; };
+    command.revert = [index, before](Song& s) { s.scenes[(size_t) index] = before; };
+    return command;
+}
+
 EditCommand setSessionClip(const Song& song, int track, int scene, Clip clip)
 {
     clip.stripSourceEnvelopes |= clip.envelopes.empty();

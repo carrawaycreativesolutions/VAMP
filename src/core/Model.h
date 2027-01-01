@@ -522,6 +522,8 @@ struct Scene
     std::string name;
     int colorIndex = -1;
     std::optional<double> tempo;
+    int timeSigNumerator = 0; // both zero = inherit the global meter
+    int timeSigDenominator = 0;
 };
 
 // An Arrangement locator (<Locators/Locators/Locator>, UI-3b). `id` is the file's Locator Id: stable across edits and

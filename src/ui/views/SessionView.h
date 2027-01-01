@@ -52,6 +52,7 @@ private:
     float mixerHeight() const;
     float gridBottom() const;
     float mainWidth() const;
+    float rowHeight() const { return ctx().performanceMode ? 36.0f : ctx().theme.metrics.sessionSlotHeight; }
     float tracksViewport() const;
     float widthOf(int from, int to) const;
     int resizeColumnAt(float x) const; // column whose width handle is under x, -1 for none

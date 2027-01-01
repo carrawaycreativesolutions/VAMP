@@ -81,7 +81,7 @@ void decorate(model::Song& song)
     track.arrangementClips.push_back(clip);
     model::Scene scene;
     scene.name = "Scene";
-    scene.tempo = 128.5;
+    scene.tempo = 128.5; scene.timeSigNumerator = 6; scene.timeSigDenominator = 8;
     song.scenes.push_back(scene);
     song.savedClips[123456] = {track.id, 4, -1};
 }
@@ -120,6 +120,7 @@ TEST_CASE("model codec: decorated fields, shared fragments and exact doubles rou
     CHECK(plugin.plugin->state == std::vector<uint8_t>({1, 2, 3, 255}));
     CHECK(plugin.nativeContent && plugin.nativeContent->data == std::vector<uint8_t>({9, 8, 7}));
     CHECK(decoded.scenes.back().tempo && exact(*decoded.scenes.back().tempo, 128.5));
+    CHECK(decoded.scenes.back().timeSigNumerator == 6 && decoded.scenes.back().timeSigDenominator == 8);
     CHECK(decoded.savedClips.at(123456).ordinal == 4);
     const auto& clip = track.arrangementClips.back();
     CHECK(clip.notes.back().key == 9 && exact(clip.notes.back().velocity, 99.5f));

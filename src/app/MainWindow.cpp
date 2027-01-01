@@ -32,6 +32,7 @@ namespace
 {
 enum MenuIds
 {
+    VampHomeMenu = 9000, VampPerformanceMenu, VampInsertScene, VampEditScene,
     NewProject = 1,
     OpenFile,
     SaveFile,
@@ -499,6 +500,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int index, const juce::String&)
     };
     if (index == 0)
     {
+        m.addItem(VampHomeMenu, "VAMP Home", ! ui.recording && ! ui.recordingRequested && ! app_.exporting());
         m.addItem(NewProject, "New Set    (Cmd+N)");
         m.addSubMenu("New from Production Template", productionStyles(app_.control().productionCatalog(), ProductionNewBase, true),
                      ! ui.recording && ! ui.recordingRequested && ! app_.exporting());
@@ -618,7 +620,8 @@ juce::PopupMenu MainWindow::getMenuForIndex(int index, const juce::String&)
                   && ui.song->returns.size() < model::maxReturnTracks);
         m.addItem(InsertTakeLane, "Insert Take Lane    (Opt+Shift+T)", loaded && ui.selectedTrack >= 0 && ui.selectedTrack < ui.numTracks()
                   && ui.trackAt(ui.selectedTrack)->kind != model::TrackKind::Group && ! ui.recording && ! ui.recordingRequested);
-        unavailable(m, {"Insert Scene", "Capture and Insert Scene", "Consolidate Time to New Scene"});
+        m.addItem(VampInsertScene, "Insert Scene", ui.song && !ui.recording && !ui.recordingRequested && !app_.exporting());
+        unavailable(m, {"Capture and Insert Scene", "Consolidate Time to New Scene"});
         const auto* track = ui.trackAt(ui.selectedTrack);
         const bool emptySlot = ui.mainView != ui::MainView::Session || (track && ui.selectedSessionScene >= 0
             && (size_t) ui.selectedSessionScene < ui.song->scenes.size()
@@ -667,6 +670,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int index, const juce::String&)
         unavailable(m, {"Info", "Learn View", "Pack Overview", "File Manager", "Undo History"});
         m.addSeparator();
         m.addItem(ToggleViews, "Toggle Arrangement/Session View    (Tab)");
+        m.addItem(VampPerformanceMenu, "Performance Mode", ! ui.recording && ! ui.recordingRequested && ! app_.exporting(), ui.performanceMode);
         m.addItem(ShowSession, "Session View", true, ui.mainView == ui::MainView::Session);
         m.addItem(ShowArrangement, "Arrangement View", true, ui.mainView == ui::MainView::Arrangement);
         m.addItem(ShowClip, "Clip View", true, ui.detailVisible && ui.detailTab == ui::DetailTab::Clip);
@@ -687,7 +691,8 @@ juce::PopupMenu MainWindow::getMenuForIndex(int index, const juce::String&)
         controls.addItem(ToggleMixer, "Volume", true, ui.mixerVisible);
         unavailable(controls, {"Track Options", "Crossfader", "Performance Impact", "Return Tracks"});
         m.addSubMenu("Mixer Controls", controls);
-        unavailable(m, {"Arrangement Track Controls", "Overview", "Scene Tempo and Time Signature"});
+        unavailable(m, {"Arrangement Track Controls", "Overview"});
+        m.addItem(VampEditScene, "Scene Tempo and Time Signature", ui.song && !ui.song->scenes.empty() && !ui.recording && !app_.exporting());
         m.addItem(ToggleAutomation, "Automation Mode    (A)", loaded, ui.showsAutomation(ui.selectedTrack));
         m.addItem(ToggleAllAutomation, ui.automationVisible ? "Hide All Automation    (Shift+A)" : "Show All Automation    (Shift+A)", loaded);
         m.addItem(ShowTrackAutomationOnly, "Show This Track's Automation Only    (Opt+Shift+A)", loaded && ui.trackAt(ui.selectedTrack) != nullptr,
@@ -943,7 +948,30 @@ void MainWindow::menuItemSelected(int itemId, int)
         case ConvertHarmony: app_.convertAudioToMidi(ui.selectedClipLocation(), 1); break;
         case ConvertDrums: app_.convertAudioToMidi(ui.selectedClipLocation(), 2); break;
         case SliceMidi: app_.convertAudioToMidi(ui.selectedClipLocation(), 3); break;
-        case NewProject: app_.newProject(); break;
+        case VampInsertScene:
+            if (ui.song && ui.applyEdit && !ui.recording && !ui.recordingRequested && !app_.exporting())
+            { const int index = (int)ui.song->scenes.size(); auto command = model::appendScene(*ui.song);
+              if (command.apply) { ui.applyEdit(std::move(command)); ui.selectedSessionScene = index; ui.mainView = ui::MainView::Session; } }
+            break;
+        case VampEditScene: if (ui.editScene) ui.editScene(ui.selectedSessionScene); break;
+        case VampHomeMenu:
+            if (! ui.recording && ! ui.recordingRequested && ! app_.exporting())
+            { ui.homeVisible = true; layout_->layout(); layout_->markDirty(); }
+            break;
+        case VampPerformanceMenu:
+            if (ui.recording || ui.recordingRequested || app_.exporting()) break;
+            if (! ui.performanceMode)
+            {
+                if (ui.djVisible && ui.toggleDj) ui.toggleDj();
+                if (ui.mastering && ui.toggleMastering) ui.toggleMastering();
+                ui.performanceBrowser = ui.browserVisible; ui.performanceDetail = ui.detailVisible;
+                ui.browserVisible = ui.detailVisible = false;
+                ui.mainView = ui::MainView::Session; ui.homeVisible = false;
+            }
+            else { ui.browserVisible = ui.performanceBrowser; ui.detailVisible = ui.performanceDetail; }
+            ui.performanceMode = ! ui.performanceMode;
+            layout_->layout(); layout_->markDirty(); break;
+        case NewProject: ui.homeVisible = false; app_.newProject(); break;
         case OpenProductionFolder:
         {
             const auto folder = control::productionPresetDirectory();
@@ -953,7 +981,7 @@ void MainWindow::menuItemSelected(int itemId, int)
         }
         case ReloadProductionPresets: app_.reloadProductionPresets(); break;
         case SetProductionKey: app_.productionKeyDialog(); break;
-        case OpenFile: app_.openFileDialog(); break;
+        case OpenFile: ui.homeVisible = false; app_.openFileDialog(); break;
         case SaveFile: app_.saveFile(); break;
         case SaveFileAs: app_.saveFileAs(); break;
         case SaveCopy: app_.saveCopy(); break;

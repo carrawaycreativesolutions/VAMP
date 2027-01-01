@@ -32,6 +32,7 @@ void releaseClip(EngineGraph& graph, Transport& transport, const model::Clip& cl
 void launchClip(EngineGraph& graph, Transport& transport, int track, int scene, double quantBeats);
 void stopTrack(EngineGraph& graph, Transport& transport, int track, double quantBeats);
 void launchScene(EngineGraph& graph, Transport& transport, const model::Song& song, int scene, double quantBeats);
+void activateTimedScene(EngineGraph& graph, int scene); // audio thread at the timing boundary
 void stopAllClips(EngineGraph& graph, Transport& transport, double quantBeats);
 // Hands every track back to the arrangement and stops the session clips immediately.
 void backToArrangement(EngineGraph& graph);

@@ -135,6 +135,22 @@ void stopTrack(EngineGraph& g, Transport& transport, int track, double quant)
 
 void launchScene(EngineGraph& g, Transport& transport, const model::Song& song, int scene, double quant)
 {
+    if (scene < 0 || (size_t) scene >= song.scenes.size()) return;
+    const auto& target = song.scenes[(size_t) scene];
+    const bool meter = target.timeSigNumerator > 0 && target.timeSigDenominator > 0;
+    const bool timed = target.tempo.has_value() || meter;
+    if (timed || transport.sceneOverrideActive() || transport.pendingScene() != 0)
+    {
+        bool anyClip = false;
+        for (int t = 0; t < (int) g.nodes.size(); ++t)
+            if (auto* node = sessionNode(g, t); node && (size_t)scene < node->sessionAvailability.size())
+                anyClip |= node->sessionAvailability[(size_t)scene] != 0;
+        transport.requestScene(scene, effectiveQuant(transport, quant), target.tempo.value_or(song.tempo),
+                               meter ? target.timeSigNumerator : song.timeSigNumerator,
+                               meter ? target.timeSigDenominator : song.timeSigDenominator, timed);
+        if (anyClip && ! transport.isPlaying()) transport.play();
+        return;
+    }
     bool anyClip = false;
     for (int t = 0; t < (int) g.nodes.size(); ++t)
     {
@@ -161,14 +177,24 @@ void launchScene(EngineGraph& g, Transport& transport, const model::Song& song, 
         else if (playing)
             queue(g, t, TrackControls::kQueuedStop, effectiveQuant(transport, quant)); // empty slot stops the track
     }
-    if (scene >= 0 && (size_t) scene < song.scenes.size() && song.scenes[(size_t) scene].tempo)
-        transport.setTempo(*song.scenes[(size_t) scene].tempo);
     if (anyClip && ! transport.isPlaying())
         transport.play();
 }
 
+void activateTimedScene(EngineGraph& g, int scene)
+{
+    for (int t = 0; t < (int)g.nodes.size(); ++t)
+        if (auto* node = sessionNode(g, t))
+        {
+            const bool has = scene >= 0 && (size_t)scene < node->sessionAvailability.size() && node->sessionAvailability[(size_t)scene] != 0;
+            auto& c = (*g.controls)[(size_t)t];
+            if (has || c.playingSlot.load() != TrackControls::kNoSlot || c.queuedSlot.load() >= 0)
+                queue(g, t, has ? scene : TrackControls::kQueuedStop, 0.0);
+        }
+}
 void stopAllClips(EngineGraph& g, Transport& transport, double quant)
 {
+    transport.cancelScene();
     for (int t = 0; t < (int) g.nodes.size(); ++t)
         stopTrack(g, transport, t, quant);
 }

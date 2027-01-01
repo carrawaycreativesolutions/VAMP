@@ -1441,3 +1441,18 @@ TEST_CASE("deleting a device takes its automation and clip envelopes along (UI-9
     REQUIRE(history.redo(song));
     CHECK(! targets(song.tracks[0]).count(104)); CHECK(clipTargets(song) == (std::set<int>{100}));
 }
+
+TEST_CASE("VAMP scene name, tempo and time signature persist in an ALS file")
+{
+    auto loaded = io::loadAls(fixture("minimal_set.xml"));
+    REQUIRE(loaded); REQUIRE(!loaded.song->scenes.empty());
+    auto& scene = loaded.song->scenes.front();
+    scene.name = "Worship"; scene.tempo = 68.5; scene.timeSigNumerator = 6; scene.timeSigDenominator = 8;
+    juce::TemporaryFile out(".als");
+    REQUIRE(io::saveAls(*loaded.song, out.getFile()).ok);
+    auto again = io::loadAls(out.getFile()); REQUIRE(again);
+    const auto& reopened = again.song->scenes.front();
+    CHECK(reopened.name == "Worship");
+    REQUIRE(reopened.tempo.has_value()); CHECK_NEAR(*reopened.tempo, 68.5, 1e-9);
+    CHECK(reopened.timeSigNumerator == 6 && reopened.timeSigDenominator == 8);
+}

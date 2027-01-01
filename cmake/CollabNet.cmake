@@ -15,10 +15,10 @@
 set(_sonora_dc_dir "${SONORA_THIRD_PARTY_DIR}/libdatachannel")
 
 if(APPLE)
-    set(SONORA_OPENSSL_ROOT "${SONORA_THIRD_PARTY_DIR}/openssl-macos-arm64" CACHE PATH
+    set(SONORA_OPENSSL_ROOT "${SONORA_THIRD_PARTY_DIR}/openssl-macos-${CMAKE_OSX_ARCHITECTURES}" CACHE PATH
         "OpenSSL 3 prefix with static libssl.a/libcrypto.a used by libdatachannel (macOS)")
     if(SONORA_OPENSSL_ROOT STREQUAL "/opt/homebrew/opt/openssl@3") # early COL-3 default: built for macOS 26 only
-        set(SONORA_OPENSSL_ROOT "${SONORA_THIRD_PARTY_DIR}/openssl-macos-arm64" CACHE PATH "" FORCE)
+        set(SONORA_OPENSSL_ROOT "${SONORA_THIRD_PARTY_DIR}/openssl-macos-${CMAKE_OSX_ARCHITECTURES}" CACHE PATH "" FORCE)
     endif()
     set(_sonora_dc_ssl_ok FALSE)
     if(EXISTS "${SONORA_OPENSSL_ROOT}/lib/libssl.a" AND EXISTS "${SONORA_OPENSSL_ROOT}/lib/libcrypto.a")

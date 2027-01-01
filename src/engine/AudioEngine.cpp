@@ -211,8 +211,12 @@ std::vector<std::string> AudioEngine::buildAndInstall(const model::Song& song, d
     auto result = buildGraph(*lastSong_, ctx, samples_);
     if (prepared) result.graph->alreadyPrepared = *prepared; // filled while the build took them
 
-    transport_.setTempo(song.tempo);
-    transport_.setTimeSignature(song.timeSigNumerator, song.timeSigDenominator);
+    if (! sameSet) transport_.resetSceneTiming();
+    if (! transport_.sceneOverrideActive())
+    {
+        transport_.setTempo(song.tempo);
+        transport_.setTimeSignature(song.timeSigNumerator, song.timeSigDenominator);
+    }
     transport_.setLoop(song.loopOn, song.loopStart, song.loopLength);
     if (! sameSet) transport_.setPosition(0.0); // ENG-18: an edit of the same set keeps playing where it is
 
@@ -849,8 +853,11 @@ void AudioEngine::renderTrackClips(TrackNode& node, TrackControls& c, const Bloc
         const double quant = c.queuedQuant.load(std::memory_order_relaxed);
         for (int s = 0; s < numSegs; ++s)
         {
-            const int frame = quantisedSample(segs[s], quant, transport_.loopEnabled(), transport_.loopStart(),
-                                               transport_.loopStart() + transport_.loopLength());
+            auto relative = segs[s];
+            const double origin = transport_.sceneOrigin();
+            relative.startBeats -= origin;
+            const int frame = quantisedSample(relative, quant, transport_.loopEnabled(), transport_.loopStart() - origin,
+                                               transport_.loopStart() + transport_.loopLength() - origin);
             if (frame >= 0 && frame < segs[s].numSamples)
             {
                 launchOffset = segs[s].sampleOffset + frame;
@@ -1582,15 +1589,48 @@ void AudioEngine::renderBlock(float* const* outputs, int numOutputs, int numSamp
                               const float* const* inputs, int numInputs)
 {
     if (numSamples <= 0) return;
-    juce::ScopedNoDenormals noDenormals;
-    const auto renderStart = juce::Time::getHighResolutionTicks();
-
     if (retired_.load(std::memory_order_acquire) == nullptr)
         if (auto* p = pending_.exchange(nullptr, std::memory_order_acq_rel))
         {
             retired_.store(current_, std::memory_order_release);
             current_ = p;
         }
+    const auto request = transport_.pendingScene();
+    if (request != 0 && current_ && ! offline_ && ! transport_.stoppingOrSeeking()
+        && numOutputs <= 64 && numInputs <= 64)
+    {
+        const auto timing = Transport::decodeScene(request);
+        const double spb = sampleRate_ * 60.0 / transport_.tempo();
+        const double origin = transport_.sceneOrigin();
+        const BlockSegment segment{0, numSamples, transport_.positionBeats() - origin, spb};
+        const int boundary = transport_.isPlaying()
+            ? quantisedSample(segment, timing.quant, transport_.loopEnabled(), transport_.loopStart() - origin,
+                              transport_.loopStart() + transport_.loopLength() - origin) : 0;
+        if (boundary >= 0 && boundary < numSamples)
+        {
+            if (boundary > 0) renderBlockPart(outputs, numOutputs, boundary, inputs, numInputs);
+            if (transport_.takeScene(request))
+            {
+                transport_.applySceneTiming(timing);
+                activateTimedScene(*current_, timing.scene);
+            }
+            std::array<float*, 64> out{};
+            std::array<const float*, 64> in{};
+            for (int i = 0; i < numOutputs; ++i) out[(size_t)i] = outputs[i] ? outputs[i] + boundary : nullptr;
+            for (int i = 0; i < numInputs; ++i) in[(size_t)i] = inputs && inputs[i] ? inputs[i] + boundary : nullptr;
+            renderBlockPart(out.data(), numOutputs, numSamples - boundary, in.data(), numInputs);
+            return;
+        }
+    }
+    renderBlockPart(outputs, numOutputs, numSamples, inputs, numInputs);
+}
+
+void AudioEngine::renderBlockPart(float* const* outputs, int numOutputs, int numSamples,
+                                   const float* const* inputs, int numInputs)
+{
+    if (numSamples <= 0) return;
+    juce::ScopedNoDenormals noDenormals;
+    const auto renderStart = juce::Time::getHighResolutionTicks();
 
     for (int ch = 0; ch < numOutputs; ++ch)
         if (outputs[ch] != nullptr)
@@ -1614,7 +1654,7 @@ void AudioEngine::renderBlock(float* const* outputs, int numOutputs, int numSamp
     const auto bs = transport_.beginBlock(numSamples, sampleRate_ * 60.0 / transport_.tempo());
     if (bs.justStopped) recorder_.requestStop();
     // Tempo automation (main track) is evaluated at the block start.
-    if (bs.playing || bs.jumped)
+    if ((bs.playing || bs.jumped) && ! transport_.sceneOverrideActive())
     {
         const auto& mainTrack = g->nodes[(size_t) g->mainNode];
         for (const auto& b : mainTrack.automation)
@@ -1775,7 +1815,8 @@ void AudioEngine::renderBlock(float* const* outputs, int numOutputs, int numSamp
         BlockSegment clicks[maxSegments + 1];
         int count = 0;
         if (bs.countInSamples > 0) clicks[count++] = {0, bs.countInSamples, bs.countInStart, samplesPerBeat};
-        if (transport_.metronomeOn()) for (int i = 0; i < numSegs; ++i) clicks[count++] = segs[i];
+        if (transport_.metronomeOn()) for (int i = 0; i < numSegs; ++i)
+        { clicks[count] = segs[i]; clicks[count++].startBeats -= transport_.sceneOrigin(); }
         metronome_.render(clicks, count, num * 4.0 / std::max(1, den), numSamples,
                           outputs[0], outputs[1], 4.0 / std::max(1, den));
     }

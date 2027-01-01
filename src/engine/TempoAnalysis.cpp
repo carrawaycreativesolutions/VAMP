@@ -379,6 +379,34 @@ TempoEstimate estimateSampleTempo(const juce::AudioBuffer<float>& audio, double 
     const double gridStart = fps > 0 ? envelope.startSeconds + phase / fps : 0;
     result.firstBeat = std::fmod(std::fmod(gridStart, beatSeconds) + beatSeconds, beatSeconds);
     if (result.firstBeat > beatSeconds - 0.005) result.firstBeat = 0;
+    // Estimate simple meter only when accents repeat consistently. An unaccented pulse has no inferable meter.
+    // Compound, odd and octave-ambiguous rhythms intentionally remain unknown rather than guessing.
+    const double period = beatSeconds * fps;
+    std::vector<double> accents;
+    for (double p = phase; p < frames; p += period)
+    {
+        const int lo = std::max(0, (int)std::floor(p - 0.12*period));
+        const int hi = std::min(frames, (int)std::ceil(p + 0.12*period)+1);
+        double accent = 0;
+        for (int i = lo; i < hi; ++i) accent = std::max(accent, (double)evidence.smooth[(size_t)i]);
+        accents.push_back(accent);
+    }
+    if (accents.size() >= 12 && result.confidence >= kMinConfidence)
+    {
+        auto score = [&](int meter) {
+            const size_t n = accents.size() - accents.size() % (size_t)meter;
+            double mean = 0; for (size_t i = 0; i < n; ++i) mean += accents[i]; mean /= n;
+            double total = 0; for (size_t i = 0; i < n; ++i) total += std::pow(accents[i]-mean, 2);
+            if (mean <= 0 || total < n * mean * mean * 0.02) return 0.0;
+            double groups[4]{};
+            for (size_t i = 0; i < n; ++i) groups[i % (size_t)meter] += accents[i] - mean;
+            double explained = 0; for (int i = 0; i < meter; ++i) explained += groups[i]*groups[i] / (n / meter);
+            return explained / total;
+        };
+        const double triple = score(3), quadruple = score(4);
+        if (std::max(triple, quadruple) >= 0.6 && std::abs(triple-quadruple) >= 0.2)
+        { result.meterNumerator = triple > quadruple ? 3 : 4; result.meterDenominator = 4; }
+    }
     return result;
 }
 }

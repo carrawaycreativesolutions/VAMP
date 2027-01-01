@@ -551,7 +551,7 @@ std::vector<AboutLine> aboutLines(const AboutState& state, float width)
     const SkColor light = panel::text;
     lines.push_back({state.version + "  \u00B7  Free and open source (AGPL-3.0-or-later)", 12, aboutDim, false, 0});
     lines.push_back({state.credit, 12.5f, light, false, 4});
-    lines.push_back({"Thank you, supporters", 14, panel::title, true, 26});
+    lines.push_back({"Acknowledgements & contributors", 14, panel::title, true, 26});
     if (state.groups.empty())
         for (const auto& line : wrapText(state.emptyText, aboutNameSize, aboutTextWidth(width)))
             lines.push_back({line, aboutNameSize, aboutDim, false, lines.size() == 3 ? 6.0f : 0.0f});

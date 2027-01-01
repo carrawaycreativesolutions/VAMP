@@ -217,7 +217,7 @@ AppController::AppController() : engine_(host_, midi_)
     ui_.openKickstractTimeline = [this](const ui::UiContext::WavetableKey& key) { openKickstractTimeline(key); };
     ui_.openProFaceWindow = [this](const ui::UiContext::WavetableKey& key) { openProFaceWindow(key); };
     auto launchQuant = [this] {
-        return song_ ? engine::quantisationBeats(song_->globalQuantisation, song_->timeSigNumerator, song_->timeSigDenominator) : 0.0;
+        return song_ ? engine::quantisationBeats(song_->globalQuantisation, engine_.transport().timeSigNumerator(), engine_.transport().timeSigDenominator()) : 0.0;
     };
     auto sessionClip = [this](int t, int s) -> const model::Clip* {
         if (! song_ || t < 0 || (size_t) t >= song_->tracks.size()) return nullptr;
@@ -225,7 +225,7 @@ AppController::AppController() : engine_(host_, midi_)
         return s >= 0 && (size_t) s < slots.size() && slots[(size_t) s].clip ? &*slots[(size_t) s].clip : nullptr;
     };
     auto clipQuant = [this](const model::Clip& clip) {
-        return song_ ? engine::clipQuantisationBeats(clip, song_->globalQuantisation, song_->timeSigNumerator, song_->timeSigDenominator) : 0.0;
+        return song_ ? engine::clipQuantisationBeats(clip, song_->globalQuantisation, engine_.transport().timeSigNumerator(), engine_.transport().timeSigDenominator()) : 0.0;
     };
     ui_.launchClip = [this, launchQuant, sessionClip, clipQuant](int t, int s) {
         if (ui_.recording && engine_.recorder().sessionScene(t) >= 0)
@@ -265,7 +265,11 @@ AppController::AppController() : engine_(host_, midi_)
         if (ui_.recording && engine_.recorder().sessionRecording())
         { ui_.statusText = "Finish Session recording before returning to Arrangement"; return; }
         if (auto* g = engine_.latestGraph())
+        {
+            engine_.transport().resetSceneTiming();
+            if (song_) { engine_.transport().setTempo(song_->tempo); engine_.transport().setTimeSignature(song_->timeSigNumerator, song_->timeSigDenominator); }
             engine::backToArrangement(*g);
+        }
     };
     peaks_.setPool(&peakPool_);
     peaks_.onReady = [this, alive = std::weak_ptr<bool>(alive_)] {
@@ -371,6 +375,13 @@ AppController::AppController() : engine_(host_, midi_)
     ui_.saveFileAs = [this] { saveFileAs(); };
     ui_.newProject = [this] { newProject(); };
     ui_.renameSelection = [this] { renameSelection(); };
+    ui_.editScene = [this](int index) { editScene(index); };
+    ui_.recentProjectPaths = [this] {
+        std::vector<std::string> paths;
+        for (int i = 0; i < recentSets_.getNumFiles(); ++i)
+            if (recentSets_.getFile(i).existsAsFile()) paths.push_back(recentSets_.getFile(i).getFullPathName().toStdString());
+        return paths;
+    };
     ui_.duplicateSelectedTracks = [this] {
         if (! song_ || ui_.recording || ui_.recordingRequested || editingDevices_ || syncingModel_ || exporting_) return;
         // UI-76: asks whether the copies keep the automation when the selection has any.
@@ -822,6 +833,46 @@ void AppController::openFile(const juce::File& file)
     confirmDiscardChanges([this, file] { openFileNow(file); });
 }
 
+void AppController::editScene(int index)
+{
+    if (! song_ || index < 0 || (size_t)index >= song_->scenes.size() || ui_.recording || ui_.recordingRequested
+        || exporting_ || editingDevices_ || syncingModel_) return;
+    const auto scene = song_->scenes[(size_t)index];
+    const int generation = documentGeneration_, version = history_.version();
+    auto* dialog = new juce::AlertWindow("Edit scene", "Leave BPM or meter blank to inherit global " + juce::String(song_->tempo, 2) + " BPM, " + juce::String(song_->timeSigNumerator) + "/" + juce::String(song_->timeSigDenominator) + ".",
+                                         juce::MessageBoxIconType::NoIcon);
+    dialog->addTextEditor("name", juce::String::fromUTF8(scene.name.c_str()), "Scene name");
+    dialog->addTextEditor("bpm", scene.tempo ? juce::String(*scene.tempo, 2) : juce::String(), "BPM (20–999)");
+    dialog->addTextEditor("meter", scene.timeSigNumerator > 0 ? juce::String(scene.timeSigNumerator) + "/" + juce::String(scene.timeSigDenominator) : juce::String(), "Meter (e.g. 6/8)");
+    dialog->addButton("Apply", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    dialog->enterModalState(true, juce::ModalCallbackFunction::create(
+        [this, alive = std::weak_ptr<bool>(alive_), dialog, index, generation, version, scene](int result) mutable {
+        const auto lifetime = alive.lock();
+        if (! lifetime || ! *lifetime || result != 1 || generation != documentGeneration_ || version != history_.version() || ! song_) return;
+        auto changed = scene;
+        changed.name = dialog->getTextEditorContents("name").trim().toStdString();
+        const auto bpm = dialog->getTextEditorContents("bpm").trim().toStdString();
+        const auto meter = dialog->getTextEditorContents("meter").trim().toStdString();
+        changed.tempo.reset(); changed.timeSigNumerator = changed.timeSigDenominator = 0;
+        try {
+            if (! bpm.empty()) { size_t used = 0; const double v = std::stod(bpm, &used); if (used != bpm.size()) throw std::invalid_argument("BPM"); changed.tempo = v; }
+            if (! meter.empty()) {
+                const auto slash = meter.find('/');
+                if (slash == std::string::npos) throw std::invalid_argument("meter");
+                size_t n = 0, d = 0;
+                changed.timeSigNumerator = std::stoi(meter.substr(0, slash), &n);
+                changed.timeSigDenominator = std::stoi(meter.substr(slash + 1), &d);
+                if (n != slash || d != meter.size() - slash - 1 || changed.timeSigNumerator <= 0 || changed.timeSigDenominator <= 0) throw std::invalid_argument("meter");
+            }
+            auto command = model::setScene(*song_, index, std::move(changed));
+            if (! command.apply) throw std::invalid_argument("scene");
+            applyEdit(std::move(command));
+        } catch (const std::exception&) { ui_.statusText = "Scene not changed: enter BPM 20–999 and meter such as 4/4 or 6/8."; }
+        if (ui_.requestRepaint) ui_.requestRepaint();
+    }), true);
+}
+
 void AppController::renameSelection()
 {
     if (! song_ || ui_.recording || ui_.recordingRequested || exporting_ || editingDevices_ || syncingModel_) return;
@@ -829,6 +880,8 @@ void AppController::renameSelection()
     const auto location = ui_.selectedClipLocation();
     const auto* clip = ui_.selectedClip();
     const auto* track = ui_.trackAt(ui_.selectedTrack);
+    if (! clip && track && track->kind == model::TrackKind::Main && ui_.mainView == ui::MainView::Session && ! ui_.sessionTrackSelection)
+    { editScene(ui_.selectedSessionScene); return; }
     if (! clip && (! track || track->kind == model::TrackKind::Main)) return;
     if (! clip)
     {
@@ -903,6 +956,7 @@ void AppController::openFileNow(const juce::File& file)
         ui_.statusText = "Stop recording before opening another set";
         return;
     }
+    ui_.homeVisible = false;
     openDocument(file.getFileName().toStdString(), [file] { return io::loadAls(file); });
 }
 
@@ -1492,6 +1546,7 @@ void AppController::afterEdit(const std::vector<int>& tracks, bool songLevel, bo
         else engine_.updateTrackClips(t, *song_, takesOnly);
     if (songLevel)
     {
+        engine_.transport().resetSceneTiming();
         engine_.transport().setTempo(song_->tempo);
         engine_.transport().setTimeSignature(song_->timeSigNumerator, song_->timeSigDenominator);
         engine_.transport().setLoop(song_->loopOn, song_->loopStart, song_->loopLength);
@@ -2819,6 +2874,7 @@ void AppController::createNewProject(const model::production::Style* style, int 
     const auto file = folder.getChildFile("Untitled.als");
     std::string error;
     io::NewSetOptions options;
+    options.midiTracks = 0; options.audioTracks = 1; options.returnTracks = 0;
     if (style)
     {
         options.midiTracks = options.audioTracks = options.returnTracks = 0;
@@ -2862,6 +2918,7 @@ void AppController::createNewProject(const model::production::Style* style, int 
     else
     {
         installSong(std::move(result.song));
+        ui_.mainView = ui::MainView::Session;
         ui_.mainView = ui::MainView::Session;
         ui_.statusText = "New project. Save (Cmd+S) to choose where it lives";
     }
@@ -3980,6 +4037,15 @@ void AppController::dropBrowserItem(const ui::BrowserDrag& item, int trackIndex,
                         const auto estimate = engine::estimateSampleTempo(loaded->audio, loaded->sampleRate, tempoHint);
                         samples.back().detectedBpm = estimate.bpm;
                         samples.back().tempoConfidence = estimate.confidence;
+                        samples.back().meterNumerator = estimate.meterNumerator; samples.back().meterDenominator = estimate.meterDenominator;
+                        const auto& meta = reader->metadataValues;
+                        const double taggedBpm = meta.getValue(juce::WavAudioFormat::acidTempo).getDoubleValue();
+                        const int taggedNum = meta.getValue(juce::WavAudioFormat::acidNumerator).getIntValue();
+                        const int taggedDen = meta.getValue(juce::WavAudioFormat::acidDenominator).getIntValue();
+                        if (taggedBpm >= 20 && taggedBpm <= 999) { samples.back().detectedBpm = taggedBpm; samples.back().tempoConfidence = 1; }
+                        if (taggedNum >= 1 && taggedNum <= 99 && taggedDen >= 1 && taggedDen <= 32 && !(taggedDen & (taggedDen-1)))
+                        { samples.back().meterNumerator = taggedNum; samples.back().meterDenominator = taggedDen; }
+                        samples.back().oneShot = meta.getValue(juce::WavAudioFormat::acidOneShot).getIntValue() != 0;
                     }
             }
             io::shareStemTempo(samples); // UI-47b: stems of one song keep one grid
@@ -4010,7 +4076,12 @@ void AppController::dropBrowserItem(const ui::BrowserDrag& item, int trackIndex,
                                + (skipped > 0 ? " (" + std::to_string(skipped) + " could not be read)" : "");
                 // UI-47b: never fall back to the set's tempo silently.
                 if (noTempo == 0 && plan.placed == 1)
+                    {
                     ui_.statusText += " at " + juce::String(tempo, 2).toStdString() + " BPM";
+                    if (samples.size() == 1 && samples.front().meterNumerator > 0)
+                        ui_.statusText += ", estimated " + std::to_string(samples.front().meterNumerator) + "/" + std::to_string(samples.front().meterDenominator);
+                    else ui_.statusText += "; meter uncertain (edit clip meter manually)";
+                }
                 else if (noTempo > 0)
                     ui_.statusText += (plan.placed == 1 ? ". No tempo detected; the clip uses"
                                                         : ". " + std::to_string(noTempo) + " without a detected tempo use")

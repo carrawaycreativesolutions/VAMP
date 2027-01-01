@@ -61,6 +61,7 @@ public:
     void openFile(const juce::File& file);
     void openFileDialog();
     void importAudioDialog();
+    void editScene(int index);
     void renameSelection();
     void editLocatorText(bool infoText); // UI-3b: the selected locator's name or info text
     void openPluginEditor(int track, int device);

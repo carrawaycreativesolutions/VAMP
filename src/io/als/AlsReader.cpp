@@ -1083,6 +1083,11 @@ AlsLoadResult parseAls(const XmlElement& root, const std::string& sourcePath)
             s.colorIndex = integer(sx, "Color", -1);
             if (boolean(sx, "IsTempoEnabled", false))
                 s.tempo = num(sx, "Tempo", 120.0);
+            if (boolean(sx, "IsTimeSignatureEnabled", false))
+            {
+                const auto [n, d] = decodeTimeSignature(std::clamp(integer(sx, "TimeSignatureId", 201), 0, 593));
+                s.timeSigNumerator = n; s.timeSigDenominator = d;
+            }
             song->scenes.push_back(std::move(s));
         }
 

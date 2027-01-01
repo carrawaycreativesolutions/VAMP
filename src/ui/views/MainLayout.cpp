@@ -34,6 +34,56 @@
 namespace sonora::ui
 {
 
+namespace
+{
+class VampHome : public Widget
+{
+public:
+    void paint(SkCanvas& c, const Theme& t) override
+    {
+        paint::fill(c, localBounds(), t.color("Desktop"));
+        const auto ink = t.color("ControlForeground");
+        const float left = 36.0f, start = 154.0f;
+        paint::text(c, "VAMP", {left, 28, width()-72, 58}, t.color("SelectionBackground"), 42.0f);
+        paint::text(c, "HOME / RECENT SESSIONS", {left, 89, width()-72, 24}, ink, 15);
+        button(c, t, {left, 120, 140, 30}, "New session");
+        button(c, t, {left+150, 120, 140, 30}, "Open session");
+        button(c, t, {left+300, 120, 160, 30}, "Continue editing");
+        paths_ = ctx().recentProjectPaths ? ctx().recentProjectPaths() : std::vector<std::string>{};
+        if (paths_.empty()) paint::text(c, "No recent sessions. Create or open a session to get started.", {left, start+22, width()-72, 26}, ink, 14);
+        for (size_t i = 0; i < paths_.size() && start+22+42*(float)i < height()-36; ++i)
+        {
+            const Rect row{left, start+22+42*(float)i, width()-72, 40};
+            paint::fill(c, row, t.color("SurfaceHighlight"));
+            const juce::File f(juce::String::fromUTF8(paths_[i].c_str()));
+            paint::text(c, f.getFileNameWithoutExtension().toStdString(), {row.x+12,row.y+2,row.w-24,19}, ink, 14);
+            paint::text(c, f.getParentDirectory().getFullPathName().toStdString(), {row.x+12,row.y+21,row.w-24,17}, ink, 10);
+        }
+    }
+    void mouseDown(const MouseEvent& e) override
+    {
+        if (e.right) return;
+        auto& x = ctx();
+        if (e.y >= 120 && e.y < 150)
+        {
+            if (e.x >= 36 && e.x < 176) { close(); if (x.newProject) x.newProject(); }
+            else if (e.x >= 186 && e.x < 326) { close(); if (x.openFileDialog) x.openFileDialog(); }
+            else if (e.x >= 336 && e.x < 496) close();
+        }
+        else if (e.x >= 36 && e.x < width()-36 && e.y >= 176)
+        {
+            size_t i = (size_t)((e.y-176)/42);
+            if (i < paths_.size() && x.openFile) { const auto path = paths_[i]; close(); x.openFile(path); }
+        }
+    }
+    bool keyPressed(const KeyEvent& k) override { if (k.keyCode == juce::KeyPress::escapeKey) close(); return true; }
+private:
+    std::vector<std::string> paths_;
+    void close() { ctx().homeVisible = false; if (ctx().modelChanged) ctx().modelChanged(); repaint(); }
+    static void button(SkCanvas& c, const Theme& t, Rect r, const std::string& name)
+    { paint::fill(c, r, t.color("SurfaceHighlight")); paint::text(c, name, r, t.color("ControlForeground"), 13, Align::Centre); }
+};
+}
 MainLayout::MainLayout(UiContext& ctx) : RootWidget(ctx)
 {
     inputSong_ = padSong_ = ctx.song;
@@ -120,6 +170,8 @@ MainLayout::MainLayout(UiContext& ctx) : RootWidget(ctx)
         setKeyboardFocus(x.djVisible ? dj_ : nullptr);
         layout(); markDirty();
     };
+    home_ = add<VampHome>();
+    home_->visible = false;
     prefs_ = add<PreferencesPanel>();
     collab_ = add<CollabPanel>();
     cpu_ = add<CpuPanel>(); // UI-82: over the views, under Export
@@ -280,6 +332,8 @@ void MainLayout::layout()
         lastVideoTiles_ = v.videoTiles.size();
         lastShowVideo_ = v.showVideo;
     }
+    home_->visible = context().homeVisible;
+    home_->setBounds(r0);
     prefs_->visible = context().preferencesOpen;
     prefs_->setBounds(r0);
     mastering_->visible = context().mastering;
@@ -349,7 +403,7 @@ Rect shownBounds(const Widget* w)
 
 void MainLayout::paintOverChildren(SkCanvas& c, const Theme& t)
 {
-    if (context().preferencesOpen || context().exportOpen || context().collabOpen) return;
+    if (context().homeVisible || context().preferencesOpen || context().exportOpen || context().collabOpen) return;
     paintControlOverlays(c, t);
     RootWidget::paintOverChildren(c, t); // Tooltips belong above the focus frame and mapping tints.
 }
@@ -446,7 +500,7 @@ void MainLayout::tick()
     auto& x = context();
     if (x.monitor) x.monitor->setEnabled(x.mastering || (detail_->visible && x.detailTab == DetailTab::Monitor));
     const auto zoneTarget = sampler::zoneEditorTarget(x);
-    if ((zoneTarget.device != nullptr ? zoneTarget.device->id : -1) != lastZoneDevice_ || compactDevices() != lastCompact_ || hasResynthEditor() != lastResynth_ || x.detailTab != lastTab_ || x.mainView != lastView_ || x.browserVisible != lastBrowser_ || x.detailVisible != lastDetail_
+    if (home_->visible != x.homeVisible || (zoneTarget.device != nullptr ? zoneTarget.device->id : -1) != lastZoneDevice_ || compactDevices() != lastCompact_ || hasResynthEditor() != lastResynth_ || x.detailTab != lastTab_ || x.mainView != lastView_ || x.browserVisible != lastBrowser_ || x.detailVisible != lastDetail_
         || x.preferencesOpen != lastPrefs_ || x.exportOpen != lastExport_ || x.collabOpen != lastCollab_ || x.cpuPanelOpen != lastCpu_ || x.missingMediaOpen != lastMissing_
         || x.collab.videoTiles.size() != lastVideoTiles_ || x.collab.showVideo != lastShowVideo_)
     {
@@ -458,6 +512,8 @@ void MainLayout::tick()
 bool MainLayout::interceptKey(const KeyEvent& k)
 {
     auto& ui = context();
+    if (ui.homeVisible && ! ui.preferencesOpen && ! ui.exportOpen && ! ui.collabOpen)
+    { if (k.keyCode == juce::KeyPress::escapeKey) { ui.homeVisible = false; layout(); markDirty(); } return true; }
     if (ui.mastering && ! ui.preferencesOpen && ! ui.exportOpen && ! ui.collabOpen && ! ui.cpuPanelOpen
         && ! (keyboardFocus() && keyboardFocus()->wantsTextInput()) && ! k.cmd && ! k.ctrl && ! k.alt)
     {

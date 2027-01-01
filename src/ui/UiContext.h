@@ -237,6 +237,11 @@ struct UiContext
     int selectedTrack = 0;     // ControlBank index space: tracks..., returns..., main
     int selectedSessionScene = 0;
     bool sessionTrackSelection = false; // header/range selection, separate from the track containing the focused clip
+    bool homeVisible = false;
+    bool performanceMode = false;
+    bool performanceBrowser = true, performanceDetail = true;
+    std::function<std::vector<std::string>()> recentProjectPaths;
+    std::function<void(int)> editScene;
     bool browserVisible = true;
     bool detailVisible = true;
     bool automationVisible = false; // arrangement automation lanes are on (UI-5)

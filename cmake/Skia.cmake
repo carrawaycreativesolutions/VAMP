@@ -11,7 +11,11 @@
 
 set(SONORA_SKIA_DIR "${SONORA_THIRD_PARTY_DIR}/skia")
 if(APPLE)
-    set(SONORA_SKIA_LIB_DIR "${SONORA_SKIA_DIR}/out/Release-macos-arm64")
+    if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+        set(SONORA_SKIA_LIB_DIR "${SONORA_SKIA_DIR}/out/Release-macos-x64")
+    else()
+        set(SONORA_SKIA_LIB_DIR "${SONORA_SKIA_DIR}/out/Release-macos-arm64")
+    endif()
 elseif(WIN32)
     set(SONORA_SKIA_LIB_DIR "${SONORA_SKIA_DIR}/out/Release-windows-x64")
 else()

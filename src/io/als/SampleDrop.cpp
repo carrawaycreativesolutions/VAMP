@@ -30,6 +30,8 @@ model::Clip makeSampleClip(const model::Song& song, const DroppedSample& sample,
     const bool detected = std::isfinite(sample.detectedBpm) && sample.detectedBpm >= 20 && sample.detectedBpm <= 999;
     const double beats = seconds * (detected ? sample.detectedBpm : song.tempo) / 60;
     clip.tempoAnalyzed = detected;
+    clip.timeSigNumerator = sample.meterNumerator > 0 ? sample.meterNumerator : song.timeSigNumerator;
+    clip.timeSigDenominator = sample.meterDenominator > 0 ? sample.meterDenominator : song.timeSigDenominator;
     clip.warped = true;
     clip.warpMode = model::WarpMode::Beats;
     clip.warpMarkers = {{0.0, 0.0}, {seconds, beats}};
@@ -123,6 +125,12 @@ SampleDropPlan placeSamples(const model::Song& song, const std::vector<DroppedSa
         auto clip = makeSampleClip(scratch, *readable[i], scratch.tracks[(size_t) track].colorIndex, target.scene >= 0 ? 0.0 : beat);
         if (target.scene >= 0)
         {
+            // Short, confidently tempo-detected whole-beat samples are loop material; long files and one-shots
+            // remain one-shot by default. The clip Loop button always allows correction.
+            const auto& sample = *readable[i];
+            const double beats = clip.loop.loopEnd;
+            if (!sample.oneShot && clip.tempoAnalyzed && sample.tempoConfidence >= 0.12 && (double)sample.frames/sample.sampleRate <= 30
+                && beats >= 2 && std::abs(beats-std::round(beats)) < 0.02) clip.loop.enabled = true;
             run(model::setSessionClip(scratch, track, scene, std::move(clip)));
             if (! target.oneTrackPerFile) ++scene;
         }

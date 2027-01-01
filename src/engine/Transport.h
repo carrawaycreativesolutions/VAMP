@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <cstdint>
 
 namespace sonora::engine
 {
@@ -32,7 +33,7 @@ public:
         stopNow();
     }
     void playNow() { playRequested_.store(true); }
-    void stopNow() { stopRequested_.store(true); }
+    void stopNow() { cancelScene(); stopRequested_.store(true); }
     void togglePlay() { isPlaying() || isCountingIn() ? stop() : play(); }
     void playWithCountIn(int bars)
     {
@@ -47,6 +48,7 @@ public:
     }
     void seekNow(double beats)
     {
+        cancelScene();
         jumpAt_.store(-1.0);
         seekTarget_.store(beats);
         seekRequested_.store(true);
@@ -73,6 +75,35 @@ public:
         sigNum_.store(numerator);
         sigDen_.store(denominator);
     }
+
+    // VAMP: lock-free, single-publication request. Quantisation is encoded in 1/24 quarter-note units
+    // (all supported launch divisions), BPM in hundredths. Index zero is reserved for no request.
+    struct SceneTiming { int scene; double quant, bpm; int numerator, denominator; bool overrideActive; };
+    void requestScene(int index, double quant, double bpm, int num, int den, bool active)
+    {
+        if (index < 0 || index >= 32767 || ! std::isfinite(quant) || ! std::isfinite(bpm)) return;
+        const auto q = (uint64_t) std::llround(std::clamp(quant, 0.0, 5461.0) * 24);
+        const auto t = (uint64_t) std::llround(std::clamp(bpm, 20.0, 999.0) * 100);
+        pendingScene_.store((uint64_t)(index + 1) | ((uint64_t)active << 15) | (q << 16) | (t << 33)
+                            | ((uint64_t)std::clamp(num, 1, 99) << 50) | ((uint64_t)std::clamp(den, 1, 32) << 57));
+    }
+    uint64_t pendingScene() const { return pendingScene_.load(); }
+    static SceneTiming decodeScene(uint64_t v)
+    {
+        return {(int)(v & 32767) - 1, ((v >> 16) & 131071) / 24.0, ((v >> 33) & 131071) / 100.0,
+                (int)((v >> 50) & 127), (int)((v >> 57) & 127), ((v >> 15) & 1) != 0};
+    }
+    bool takeScene(uint64_t v) { return pendingScene_.compare_exchange_strong(v, 0); }
+    void cancelScene() { pendingScene_.store(0); }
+    bool sceneOverrideActive() const { return sceneOverride_.load(); }
+    void applySceneTiming(const SceneTiming& s)
+    {
+        sceneOrigin_.store(positionBeats());
+        setTempo(s.bpm); setTimeSignature(s.numerator, s.denominator); sceneOverride_.store(s.overrideActive);
+    }
+    double sceneOrigin() const { return sceneOrigin_.load(); }
+    void resetSceneTiming() { cancelScene(); sceneOverride_.store(false); sceneOrigin_.store(0.0); }
+    bool stoppingOrSeeking() const { return stopRequested_.load(); }
 
     // ---- any thread
     bool isPlaying() const { return playing_.load(); }
@@ -157,6 +188,9 @@ private:
     std::atomic<bool> playRequested_{false}, stopRequested_{false}, seekRequested_{false};
     std::atomic<double> position_{0.0}, seekTarget_{0.0};
     std::atomic<double> jumpAt_{-1.0}, jumpTarget_{0.0};
+    std::atomic<uint64_t> pendingScene_{0};
+    std::atomic<bool> sceneOverride_{false};
+    std::atomic<double> sceneOrigin_{0.0};
     std::atomic<double> tempo_{120.0};
     std::atomic<bool> loopOn_{false};
     std::atomic<bool> metronome_{false};

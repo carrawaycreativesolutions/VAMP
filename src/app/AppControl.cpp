@@ -156,6 +156,15 @@ void AppController::initialiseControl()
                 {
                     const auto estimate = engine::estimateSampleTempo(loaded->audio, loaded->sampleRate, song_->tempo);
                     samples.back().detectedBpm = estimate.bpm; samples.back().tempoConfidence = estimate.confidence;
+                    samples.back().meterNumerator = estimate.meterNumerator; samples.back().meterDenominator = estimate.meterDenominator;
+                    const auto& meta = reader->metadataValues;
+                    const double taggedBpm = meta.getValue(juce::WavAudioFormat::acidTempo).getDoubleValue();
+                    const int taggedNum = meta.getValue(juce::WavAudioFormat::acidNumerator).getIntValue();
+                    const int taggedDen = meta.getValue(juce::WavAudioFormat::acidDenominator).getIntValue();
+                    if (taggedBpm >= 20 && taggedBpm <= 999) { samples.back().detectedBpm = taggedBpm; samples.back().tempoConfidence = 1; }
+                    if (taggedNum >= 1 && taggedNum <= 99 && taggedDen >= 1 && taggedDen <= 32 && !(taggedDen & (taggedDen-1)))
+                    { samples.back().meterNumerator = taggedNum; samples.back().meterDenominator = taggedDen; }
+                    samples.back().oneShot = meta.getValue(juce::WavAudioFormat::acidOneShot).getIntValue() != 0;
                 }
         }
         io::shareStemTempo(samples);

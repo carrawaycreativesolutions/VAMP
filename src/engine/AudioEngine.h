@@ -225,6 +225,8 @@ private:
     // juce::Timer — garbage collects retired graphs.
     void timerCallback() override;
 
+    void renderBlockPart(float* const* outputs, int numOutputs, int numSamples, const float* const* inputs, int numInputs);
+
     // SPL-4: `sync` (null when the graph is not ready) carries the project tempo and transport so a warped preview can
     // land on the next bar.
     struct PreviewSync { double tempo = 120; double currentBeat = 0; double barBeats = 4; bool playing = false; };

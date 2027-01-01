@@ -53,6 +53,7 @@ private:
     bool lastCompact_ = true;
     bool lastResynth_ = false;
     TopBar* top_;
+    Widget* home_ = nullptr;
     IconButton* sessionButton_;
     IconButton* arrangementButton_;
     BrowserPanel* browser_;

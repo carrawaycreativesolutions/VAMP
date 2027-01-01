@@ -50,7 +50,7 @@ public:
         float sessionHeaderHeight = 24;
         float sessionMixerHeight = 210;
         float sessionVolumeHeight = 120; // fader section of the Session mixer (resizable)
-        float sceneColumnWidth = 104;
+        float sceneColumnWidth = 238;
         float arrangementRulerHeight = 68; // overview, bar numbers, optional locators, scrub strip, loop brace
         float arrangementLaneHeight = 87;
         float arrangementHeaderWidth = 306;

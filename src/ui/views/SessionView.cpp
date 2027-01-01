@@ -414,7 +414,7 @@ float SessionView::columnWidth(int column) const
 {
     const auto& widths = ctx().sessionColumnWidths;
     if (column >= 0 && (size_t) column < widths.size() && widths[(size_t) column] > 0.0f)
-        return widths[(size_t) column];
+        return column == ctx().numTracks() + ctx().numReturns() ? std::max(238.0f, widths[(size_t)column]) : widths[(size_t) column];
     const auto& m = ctx().theme.metrics;
     return column == ctx().numTracks() + ctx().numReturns() ? m.sceneColumnWidth : m.sessionTrackWidth;
 }
@@ -608,8 +608,8 @@ void SessionView::paint(SkCanvas& c, const Theme& t)
         const float gapW = width() - mainWidth() - widthOf(nTracks, nTracks + nReturns) - gapX;
         if (gapW > 160 && nScenes > 0 && x.selectedSessionScene >= 0 && x.selectedSessionScene < nScenes)
         {
-            const float ry = m.sessionHeaderHeight + 1 + (float) x.selectedSessionScene * m.sessionSlotHeight - ctx().sessionScrollY;
-            const Rect row{gapX, ry, gapW, m.sessionSlotHeight - 1};
+            const float ry = m.sessionHeaderHeight + 1 + (float) x.selectedSessionScene * rowHeight() - ctx().sessionScrollY;
+            const Rect row{gapX, ry, gapW, rowHeight() - 1};
             paint::fill(c, row, t.color("SurfaceHighlight"));
             paint::text(c, "Drop Files and Devices Here", row, t.color("ControlForeground"), m.fontSize, Align::Centre);
         }
@@ -690,11 +690,11 @@ void SessionView::paint(SkCanvas& c, const Theme& t)
         c.save();
         c.clipRect(SkRect::MakeXYWH(cx, m.sessionHeaderHeight + 1, cw - 2, std::max(0.0f, gridBottom - m.sessionHeaderHeight - 1)));
         float y = m.sessionHeaderHeight + 1 - ctx().sessionScrollY;
-        for (int s = 0; s < nScenes; ++s, y += m.sessionSlotHeight)
+        for (int s = 0; s < nScenes; ++s, y += rowHeight())
         {
-            if (y + m.sessionSlotHeight < m.sessionHeaderHeight || y > gridBottom)
+            if (y + rowHeight() < m.sessionHeaderHeight || y > gridBottom)
                 continue;
-            Rect slot{cx, y, cw - 2, m.sessionSlotHeight - 1};
+            Rect slot{cx, y, cw - 2, rowHeight() - 1};
             const bool sceneSelected = s == x.selectedSessionScene;
 
             if (isMain)
@@ -702,9 +702,18 @@ void SessionView::paint(SkCanvas& c, const Theme& t)
                 // Scene launcher: grey play triangle plus the scene name (or its number).
                 if (sceneSelected) paint::fill(c, slot, t.color("SurfaceHighlight"));
                 paint::playTriangle(c, {slot.x + 6, slot.centreY() - 4, 7, 8}, t.color("ClipSlotButton"));
-                const auto& name = x.song->scenes[(size_t) s].name;
-                paint::text(c, name.empty() ? std::to_string(s + 1) : name, Rect{slot.x + 24, slot.y, slot.w - 28, slot.h},
-                            t.color("ControlForeground"), m.fontSize);
+                const auto& scene = x.song->scenes[(size_t) s];
+                const auto pending = x.transport ? x.transport->pendingScene() : 0;
+                if (pending && engine::Transport::decodeScene(pending).scene == s)
+                    paint::fill(c, {slot.x, slot.y, 3, slot.h}, t.color("SelectionBackground"));
+                const float font = x.performanceMode ? 14.0f : m.fontSize;
+                paint::text(c, scene.name.empty() ? std::to_string(s + 1) : scene.name,
+                            {slot.x + 24, slot.y, slot.w - 126, slot.h}, t.color("ControlForeground"), font);
+                char bpm[24]; std::snprintf(bpm, sizeof(bpm), "%.2f", scene.tempo.value_or(0.0));
+                paint::text(c, scene.tempo ? std::string(bpm) : "Global", {slot.right() - 97, slot.y, 53, slot.h},
+                            t.color("ControlForeground"), m.smallFontSize, Align::Centre);
+                paint::text(c, scene.timeSigNumerator > 0 ? std::to_string(scene.timeSigNumerator) + "/" + std::to_string(scene.timeSigDenominator) : "Global",
+                            {slot.right() - 42, slot.y, 40, slot.h}, t.color("ControlForeground"), m.smallFontSize, Align::Centre);
                 paint::fill(c, {cx, slot.bottom(), cw - 2, 1}, rowLine);
                 continue;
             }
@@ -820,7 +829,7 @@ std::optional<midi::ControlTarget> SessionView::mappingTargetAt(float x, float y
     const auto& context = ctx();
     if (! context.song || y < context.theme.metrics.sessionHeaderHeight + 1 || y >= gridBottom()) return std::nullopt;
     const int column = columnAt(x);
-    const int scene = (int) std::floor((y - context.theme.metrics.sessionHeaderHeight - 1 + ctx().sessionScrollY) / context.theme.metrics.sessionSlotHeight);
+    const int scene = (int) std::floor((y - context.theme.metrics.sessionHeaderHeight - 1 + ctx().sessionScrollY) / rowHeight());
     if (scene < 0 || (size_t) scene >= context.song->scenes.size()) return std::nullopt;
     return midi::sessionClipTarget(*context.song, column, scene);
 }
@@ -962,7 +971,7 @@ void SessionView::mouseDown(const MouseEvent& e)
     {
         if (e.y > m.sessionHeaderHeight && e.y < gridBottom() && x.song && col < x.numTracks())
         {
-            const int scene = (int) std::floor((e.y - m.sessionHeaderHeight - 1 + ctx().sessionScrollY) / m.sessionSlotHeight);
+            const int scene = (int) std::floor((e.y - m.sessionHeaderHeight - 1 + ctx().sessionScrollY) / rowHeight());
             if (scene >= 0 && (size_t) scene < x.song->scenes.size())
             {
                 x.selectedSessionScene = scene;
@@ -972,6 +981,12 @@ void SessionView::mouseDown(const MouseEvent& e)
                 x.selectedClipScene = clip ? scene : -1; x.selectedTakeLane = -1;
                 showSessionSlotContextMenu(x, col, scene);
             }
+        }
+        if (e.y > m.sessionHeaderHeight && e.y < gridBottom() && x.song && col == x.numTracks() + x.numReturns())
+        {
+            const int scene = (int)std::floor((e.y - m.sessionHeaderHeight - 1 + x.sessionScrollY) / rowHeight());
+            if (scene >= 0 && (size_t)scene < x.song->scenes.size())
+            { x.selectedSessionScene = scene; x.sessionTrackSelection = false; if (x.editScene) x.editScene(scene); }
         }
         repaint(); return; // a context click must never launch, stop or record a clip
     }
@@ -987,6 +1002,7 @@ void SessionView::mouseDown(const MouseEvent& e)
         // Stop-clip row: stops that track, or every clip in the Main column.
         if (col == x.numTracks() + x.numReturns())
         {
+            if (x.performanceMode && x.transport) x.transport->stop();
             if (x.stopAllClips) x.stopAllClips();
         }
         else if (col < x.numTracks() && x.trackAt(col))
@@ -997,15 +1013,21 @@ void SessionView::mouseDown(const MouseEvent& e)
     }
     else if (e.y > m.sessionHeaderHeight && e.y < gridBottom() && x.song != nullptr)
     {
-        const int scene = (int) std::floor((e.y - m.sessionHeaderHeight - 1 + ctx().sessionScrollY) / m.sessionSlotHeight);
+        const int scene = (int) std::floor((e.y - m.sessionHeaderHeight - 1 + ctx().sessionScrollY) / rowHeight());
         const int nScenes = (int) x.song->scenes.size();
         if (scene >= 0 && scene < nScenes) x.selectedSessionScene = scene;
         const bool isMain = col == x.numTracks() + x.numReturns();
         const bool isReturn = col >= x.numTracks() && ! isMain;
         if (isMain)
         {
-            if (scene >= 0 && scene < nScenes && x.launchScene)
-                x.launchScene(scene);
+            if (scene >= 0 && scene < nScenes)
+            {
+                x.sessionTrackSelection = false;
+                x.selectedClipTrack = x.selectedClipUid = x.selectedClipScene = x.selectedTakeLane = -1;
+                if (e.x - columnX(col) < 24 || x.performanceMode)
+                { if (x.launchScene) x.launchScene(scene); }
+                else if (x.editScene && (e.clicks >= 2 || e.x > columnX(col) + columnWidth(col) - 100)) x.editScene(scene);
+            }
         }
         else if (! isReturn && scene >= 0 && scene < nScenes)
         {
@@ -1068,7 +1090,7 @@ bool SessionView::mouseWheel(const MouseEvent& e)
     const float maxX = std::max(0.0f, widthOf(0, ctx().numTracks()) - tracksViewport());
     ctx().sessionScrollX = std::clamp(ctx().sessionScrollX - e.wheelDeltaX * kWheelPixels, 0.0f, maxX);
     const float rows = ctx().song ? (float) ctx().song->scenes.size() : 0.0f;
-    const float maxY = std::max(0.0f, rows * m.sessionSlotHeight - (gridBottom() - m.sessionHeaderHeight));
+    const float maxY = std::max(0.0f, rows * rowHeight() - (gridBottom() - m.sessionHeaderHeight));
     ctx().sessionScrollY = std::clamp(ctx().sessionScrollY - e.wheelDeltaY * kWheelPixels, 0.0f, maxY);
     layout();
     repaint();
@@ -1086,7 +1108,7 @@ bool SessionView::browserDrop(const BrowserDrag& payload, const MouseEvent& even
     {
         const auto& metrics = ctx().theme.metrics;
         if (event.y < metrics.sessionHeaderHeight || event.y >= gridBottom()) return false;
-        scene = std::max(0, (int) std::floor((event.y - metrics.sessionHeaderHeight - 1 + ctx().sessionScrollY) / metrics.sessionSlotHeight));
+        scene = std::max(0, (int) std::floor((event.y - metrics.sessionHeaderHeight - 1 + ctx().sessionScrollY) / rowHeight()));
     }
     if (ctx().dropBrowserItem) ctx().dropBrowserItem(payload, track, 0, scene);
     return true;
@@ -1131,10 +1153,10 @@ bool SessionView::keyPressed(const KeyEvent& key)
             if (selectedX < 0) ctx().sessionScrollX = std::max(0.0f, ctx().sessionScrollX + selectedX);
             else if (selectedX + columnWidth(x.selectedTrack) > tracksViewport()) ctx().sessionScrollX += selectedX + columnWidth(x.selectedTrack) - tracksViewport();
         }
-        const float top = (float) x.selectedSessionScene * x.theme.metrics.sessionSlotHeight;
+        const float top = (float) x.selectedSessionScene * rowHeight();
         const float view = gridBottom() - x.theme.metrics.sessionHeaderHeight - 1;
         if (top < ctx().sessionScrollY) ctx().sessionScrollY = top;
-        else if (top + x.theme.metrics.sessionSlotHeight > ctx().sessionScrollY + view) ctx().sessionScrollY = std::max(0.0f, top + x.theme.metrics.sessionSlotHeight - view);
+        else if (top + rowHeight() > ctx().sessionScrollY + view) ctx().sessionScrollY = std::max(0.0f, top + rowHeight() - view);
         layout(); repaint(); return true;
     }
     if (! key.cmd && ! key.alt && key.keyCode == juce::KeyPress::escapeKey)

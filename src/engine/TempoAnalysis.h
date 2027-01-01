@@ -13,6 +13,7 @@ struct TempoEstimate
     double bpm = 0;        // 0: no steady tempo (one-shots, noise); callers keep the set's tempo and say so
     double confidence = 0; // 0..1
     double firstBeat = 0;  // seconds: where the beat grid starts in the file (the first beat at or after 0)
+    int meterNumerator = 0, meterDenominator = 0; // uncertain = 0/0; manual correction remains available
     bool fromLength = false; // the file length is a whole number of beats at bpm (the tempo was refined to it)
 };
 

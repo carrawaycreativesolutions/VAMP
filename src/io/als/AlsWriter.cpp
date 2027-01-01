@@ -1591,6 +1591,10 @@ std::vector<std::pair<int, int>> patchScenesAndLocators(XmlElement& liveSet, con
             if (child(e, "IsTempoEnabled") || scene.tempo)
                 setValueAttr(ensure(e, "IsTempoEnabled"), scene.tempo ? "true" : "false");
             if (scene.tempo) setNumber(ensure(e, "Tempo"), *scene.tempo);
+            const bool meter = scene.timeSigNumerator > 0 && scene.timeSigDenominator > 0;
+            if (child(e, "IsTimeSignatureEnabled") || meter)
+                setValueAttr(ensure(e, "IsTimeSignatureEnabled"), meter ? "true" : "false");
+            if (meter) setNumber(ensure(e, "TimeSignatureId"), model::encodeTimeSignature(scene.timeSigNumerator, scene.timeSigDenominator));
         }
         for (size_t i = song.scenes.size(); i < old.size(); ++i) scenes->removeChildElement(old[i], true);
     }

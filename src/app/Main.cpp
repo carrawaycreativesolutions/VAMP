@@ -47,7 +47,11 @@ public:
         window_ = std::make_unique<MainWindow>(*controller_);
         splash_->toFront(false);
         if (! openFromCommandLine(commandLine))
+        {
             controller_->newProject();
+            controller_->ui().homeVisible = true;
+            if (controller_->ui().modelChanged) controller_->ui().modelChanged();
+        }
         splash_->poll = [this](std::string& status, float& progress) {
             const auto& ui = controller_->ui();
             if (const auto* busy = ui.currentBusy()) { status = busy->text; progress = busy->progress; }
