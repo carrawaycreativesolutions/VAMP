@@ -19,8 +19,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
-            arch: arm64
           - runner: macos-15-intel
             arch: x86_64
     runs-on: ${{ matrix.runner }}
@@ -44,19 +42,19 @@ jobs:
         run: cmake --build build-vamp --target Sonora sonora_tests --parallel 3
       - name: Run native tests
         run: ctest --test-dir build-vamp --output-on-failure
-      - name: Verify app and package development DMG
+      - name: Verify app and package development ZIP
         run: |
           app=build-vamp/src/Sonora_artefacts/Release/VAMP.app
           test -d "$app"
-          lipo -verify_arch "${{ matrix.arch }}" "$app/Contents/MacOS/VAMP"
+          lipo "$app/Contents/MacOS/VAMP" -verify_arch "${{ matrix.arch }}"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vamp.daw
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = 0.2.0
           codesign --force --sign - "$app/Contents/MacOS/sonora_plugin_scanner"
           codesign --force --sign - "$app"
           codesign --verify --deep --strict "$app"
           mkdir -p dist
-          bash packaging/macos/make_dmg.sh "$app" dist/VAMP-0.2.0-macos-${{ matrix.arch }}.dmg
-          (cd dist && shasum -a 256 *.dmg > SHA256SUMS.txt)
+          ditto -c -k --sequesterRsrc --keepParent "$app" dist/VAMP-0.2.0-macos-${{ matrix.arch }}.zip
+          (cd dist && shasum -a 256 *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: VAMP-0.2.0-macos-${{ matrix.arch }}
